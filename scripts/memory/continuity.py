@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -29,10 +30,71 @@ from evidence_common import (  # noqa: E402
     worktree_fingerprint,
 )
 
+# The memory core (mem0-v2.py) and memory_flow.py call these three helpers.
+# Exclusive locking reuses evidence_common.lock_exclusive, which retries the
+# msvcrt byte-range lock instead of giving up after its ten-second limit.
+_lock_exclusive = lock_exclusive
+
+
+def _is_link_or_reparse(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0)
+        & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+    )
+
+
+def _has_symlink_component(path: Path) -> bool:
+    """True when any existing component of ``path`` is a link or reparse point.
+
+    A link owned by another user is always refused. On hosts without
+    ``os.getuid`` (Windows) every link is refused, since ownership cannot be
+    compared the same way.
+    """
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current = current / part
+        if _is_link_or_reparse(current):
+            try:
+                info = current.lstat()
+            except OSError:
+                return True
+            if not hasattr(os, "getuid") or info.st_uid == os.getuid():
+                return True
+        if not current.exists():
+            break
+    return False
+
+
+def _open_writer_lock(session_dir: Path):
+    """Open ``session_dir/.writer.lock`` without following a planted link."""
+    lock_path = session_dir / ".writer.lock"
+    try:
+        if os.name == "nt":
+            from windows_secure_io import open_anchored_lock_file
+
+            descriptor = open_anchored_lock_file(session_dir, session_dir, lock_path)
+        else:
+            descriptor = os.open(
+                lock_path,
+                os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW,
+                0o600,
+            )
+            os.fchmod(descriptor, 0o600)
+        return os.fdopen(descriptor, "a+", encoding="utf-8")
+    except OSError as error:
+        raise ContinuityError("checkpoint_lock_unsafe") from error
+
 
 SCHEMA = "dai-harness-continuity/v1"
 MAX_CHECKPOINT_BYTES = 64 * 1024
 DEFAULT_TTL_SECONDS = 24 * 60 * 60
+MAX_TTL_SECONDS = 24 * 60 * 60
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 FORBIDDEN_FIELDS = {
     "authorization",
@@ -350,7 +412,17 @@ def write_checkpoint(
     turn: str,
     reason: str,
     payload: dict[str, Any],
+    *,
+    ttl_seconds: int = DEFAULT_TTL_SECONDS,
 ) -> dict[str, Any]:
+    # Checked before any directory or lock is touched, so an invalid TTL
+    # leaves no state behind. bool is an int subclass and is refused.
+    if (
+        not isinstance(ttl_seconds, int)
+        or isinstance(ttl_seconds, bool)
+        or not 1 <= ttl_seconds <= MAX_TTL_SECONDS
+    ):
+        raise ContinuityError("checkpoint_ttl_invalid")
     session = _validate_id("session", session)
     turn = _validate_id("turn", turn)
     reason = _validate_id("reason", reason)
@@ -381,7 +453,7 @@ def write_checkpoint(
             "sequence": sequence,
             "reason": reason,
             "created_at": _iso(now),
-            "expires_at": _iso(now + timedelta(seconds=DEFAULT_TTL_SECONDS)),
+            "expires_at": _iso(now + timedelta(seconds=ttl_seconds)),
             "tree_sha": worktree_fingerprint(workspace),
             "ledger": ledger,
             **{field: cleaned[field] for field in PAYLOAD_FIELDS},

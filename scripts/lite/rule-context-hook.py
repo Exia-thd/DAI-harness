@@ -13,7 +13,9 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path, PureWindowsPath
@@ -804,6 +806,103 @@ def _serialize_native_response(platform: str, event: str, context: str = "") -> 
     return best
 
 
+PROJECT_CLAUDE_CONTEXT_COMMAND = (
+    'bash -c \'root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0; '
+    '[ -n "$root" ] || exit 0; command -v python3 >/dev/null 2>&1 || exit 0; '
+    'script="$root/scripts/lite/rule-context-hook.py"; [ -f "$script" ] || exit 0; '
+    'python3 "$script" --workspace "$root" --platform CLAUDE --event {event} || true\''
+)
+PROJECT_CLAUDE_CONTEXT_EVENTS = frozenset(
+    {"SessionStart", "UserPromptSubmit", "SubagentStart"}
+)
+
+
+def _read_settings(path: Path) -> dict[str, Any] | None:
+    """Return a settings object, {} when absent, or None when unreadable."""
+    if not path.exists() and not path.is_symlink():
+        return {}
+    try:
+        value = json.loads(_read_limited(path, MAX_INPUT_BYTES))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _matcher_selects(matcher: Any, event: str, payload: dict[str, Any]) -> bool:
+    if matcher in (None, "", "*"):
+        return True
+    if event != "SessionStart" or not isinstance(matcher, str):
+        return False
+    source = payload.get("source")
+    if not isinstance(source, str):
+        return False
+    return source in matcher.split("|")
+
+
+def _project_claude_hook_owns(
+    root: Path, platform: str, event: str, payload: dict[str, Any] | None = None
+) -> bool:
+    """True when a global copy should defer to the project's own Claude hook."""
+    if (
+        platform.strip().upper() != "CLAUDE"
+        or event not in PROJECT_CLAUDE_CONTEXT_EVENTS
+    ):
+        return False
+    payload = payload or {}
+    project_lite = root / "scripts" / "lite"
+    project_hook = project_lite / "rule-context-hook.py"
+    try:
+        if Path(__file__).resolve().parent == project_lite.resolve():
+            return False
+        if not project_hook.is_file() or project_hook.is_symlink():
+            return False
+        if shutil.which("python3") is None:
+            return False
+        toplevel = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        if toplevel.returncode != 0 or Path(toplevel.stdout.strip()).resolve() != root:
+            return False
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+    claude_dir = root / ".claude"
+    if not claude_dir.is_dir() or claude_dir.is_symlink():
+        return False
+    settings = _read_settings(claude_dir / "settings.json")
+    local_settings = _read_settings(claude_dir / "settings.local.json")
+    if settings is None or local_settings is None:
+        return False
+    if settings.get("disableAllHooks") or local_settings.get("disableAllHooks"):
+        return False
+
+    hooks = settings.get("hooks")
+    groups = hooks.get(event) if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
+        return False
+    expected = PROJECT_CLAUDE_CONTEXT_COMMAND.format(event=event)
+    for group in groups:
+        if not isinstance(group, dict) or not _matcher_selects(
+            group.get("matcher"), event, payload
+        ):
+            continue
+        entries = group.get("hooks")
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if (
+                isinstance(entry, dict)
+                and entry.get("type") == "command"
+                and entry.get("command") == expected
+            ):
+                return True
+    return False
+
+
 def run_hook(
     platform: str, event: str, raw_input: str, workspace: str | Path | None = None
 ) -> int:
@@ -818,6 +917,9 @@ def run_hook(
         if not isinstance(payload, dict):
             raise ValueError("hook payload must be a JSON object")
         root = _workspace_root(workspace)
+        if _project_claude_hook_owns(root, platform, event, payload):
+            _allow_output(platform, event)
+            return 0
         manifest = load_manifest(root)
         selected = select_rules(manifest, platform, event)
         result = build_context(

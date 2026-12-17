@@ -1,5 +1,10 @@
 # DAI Harness
 
+<p>
+  <img src="https://img.shields.io/badge/version-8.7.0-blue.svg" alt="Version" />
+  <img src="https://img.shields.io/badge/skills-90-brightgreen.svg" alt="Skills" />
+</p>
+
 **One sentence of intent → one shipped application, with the evidence to show it.**
 
 DAI Harness is an operating harness for AI coding agents: a fixed kernel loaded every
@@ -307,7 +312,7 @@ DAI Harness adapts to the scale of your project, offering different tiers of aut
 
 | Level | Features | Setup Required | Best For |
 | --- | --- | --- | --- |
-| **Level 1**<br/>Zero Setup | Basic chat, 85 auto-activated skills | Just run your AI chat | Quick questions, single-file scripts |
+| **Level 1**<br/>Zero Setup | Basic chat, 90 auto-activated skills | Just run your AI chat | Quick questions, single-file scripts |
 | **Level 2**<br/>Code Intelligence | `dai_memory_impact`, `dai_memory_query`, `dai_memory_rename` | `python scripts/lite/dai_memory.py install` | Refactoring, code reviews, debugging |
 | **Level 3**<br/>Continuity + GraphRAG | Event-driven bounded checkpoints plus optional local retrieval context | Python 3.8+ | Long-running projects, complex domains |
 | **Level 4**<br/>Full Power | Parallel dispatch, multi-repo support, full pipeline orchestration | MCP Setup script | Team projects, end-to-end autonomous dev |
@@ -406,7 +411,7 @@ LAYER 1 - KERNEL (always loaded, inside the 7k-token budget sync-kernel.py enfor
   -> 6 hard rules - boot sequence - the SOLVE loop
   -> the VERIFY/AUDIT contract and the execution policy
 
-LAYER 2 - SKILLS (1 orchestrator + 86 specialist overlays, loaded on demand)
+LAYER 2 - SKILLS (1 orchestrator + 91 specialist overlays, loaded on demand)
   skills/pipeline/{LITE.md, SKILL.md, phases/}   <- the orchestrator
   -> modes: QUICK | REVIEW | TEST | FEATURE | SHIP | FULL_BUILD
   -> FULL_BUILD: DEFINE -> BUILD -> HARDEN -> SHIP, three gates the user approves

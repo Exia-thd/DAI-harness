@@ -58,6 +58,35 @@ The commit gate runs step 4 on every commit.
 
 An empty answer says whether it means "nothing found" or "could not look".
 
+## Session memory across compaction
+
+Separate from the code graph, the harness keeps a small session memory so a
+conversation that is compacted or resumed does not lose its last handoff.
+`scripts/memory/native_hook.py` is wired into `.claude/settings.json` and
+`.codex/config.toml`:
+
+- **Stop** captures the turn: an explicit `daiharness-memory` fenced JSON
+  block if the reply has exactly one, otherwise (Claude Code only) a bounded
+  excerpt of the reply with strict VERIFY blocks removed. It expires after 24
+  hours.
+- **SessionStart** after `compact` or `resume` (Claude Code) restores that
+  session's latest handoffs, labelled as untrusted context. Codex instead
+  retrieves by `DAIHARNESS_MEMORY_QUERY`.
+
+Everything stays in the workspace's own `.daiharness/` store and passes
+through `memory_redaction.py` first. Capture is **on by default**; set
+`DAIHARNESS_MEMORY_CAPTURE=0` to turn it off, or `DAIHARNESS_SKIP_MEM0=1` to
+disable the session memory entirely.
+
+The hook never blocks a turn: any failure returns `{"continue": true}` and
+nothing is recorded, which also means a failure is silent. Capture
+fingerprints the worktree to bind the checkpoint to the tree it saw, so it
+runs under a 15 s budget inside a 20 s Stop hook, while reads keep 2 s. On
+this repository a capture measured 4.6-4.7 s; a much larger worktree can
+exceed the budget, and the handoff is then dropped. To check that capture
+works, run `python scripts/memory/memory_flow.py recent --session <id> --json`
+after a turn.
+
 ## Repository rules
 
 `AGENTS.md` and `CLAUDE.md` define the required commands and risk handling for

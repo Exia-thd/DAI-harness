@@ -204,7 +204,7 @@ production-grade (orchestrator)
 | Game Dev | game-engineer, [engine] |
 | AI/ML | ai-engineer, prompt-engineer |
 | DevOps | devops, sre, security-engineer |
-| Design | ux-researcher, ui-designer |
+| Design | ux-researcher, ui-designer, unslop, motion-director, ui-ux-pro-max, frontend-design, emil-design-eng |
 
 ## Creating Custom Skills
 

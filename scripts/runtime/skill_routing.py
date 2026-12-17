@@ -11,6 +11,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -197,6 +198,125 @@ def classify_mode(prompt: str, configured_modes: set[str] | None = None) -> str 
     return None
 
 
+def excludes_motion_director(prompt: str) -> bool:
+    """Exclude backend/API/database/CLI/package-metadata tasks that merely mention a motion library name."""
+    text = unicodedata.normalize("NFD", prompt[:8192].casefold())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"[^\w]+", " ", text.replace("đ", "d")).strip()
+    motion_intent_terms = (
+        "motion concept",
+        "motion concepts",
+        "motion design",
+        "motion stack",
+        "motion system",
+        "animation system",
+        "animation timing",
+        "choreography",
+        "ui transition",
+        "ui transitions",
+        "transition timing",
+        "timing token",
+        "timing tokens",
+        "easing",
+        "reduced motion",
+        "prefers reduced motion",
+        "chuyen dong",
+        "thiet ke chuyen dong",
+        "hieu ung chuyen canh",
+    )
+    if any(
+        re.search(r"(?<!\w)" + term + r"(?!\w)", text) for term in motion_intent_terms
+    ):
+        return False
+    backend_terms = (
+        "backend",
+        "rest endpoint",
+        "rest api",
+        "graphql",
+        "sql",
+        "postgresql",
+        "database",
+        "schema migration",
+        "package version",
+        "version string",
+        "cli argument",
+        "flag parser",
+    )
+    return any(re.search(r"(?<!\w)" + term + r"(?!\w)", text) for term in backend_terms)
+
+
+def requests_motion_director(prompt: str) -> bool:
+    """Lazy-load motion-director only when motion/choreography/timing/reduced-motion is requested."""
+    if excludes_motion_director(prompt):
+        return False
+    text = unicodedata.normalize("NFD", prompt[:8192].casefold())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"[^\w]+", " ", text.replace("đ", "d")).strip()
+    terms = (
+        "motion director",
+        "motion concept",
+        "motion concepts",
+        "motion design",
+        "motion stack",
+        "motion system",
+        "animation system",
+        "animation systems",
+        "animation timing",
+        "choreography",
+        "ui transition",
+        "ui transitions",
+        "transition timing",
+        "motion transition",
+        "motion transitions",
+        "unslop story",
+        "story video",
+        "timing token",
+        "timing tokens",
+        "easing",
+        "reduced motion",
+        "prefers reduced motion",
+        "chuyen dong",
+        "thiet ke chuyen dong",
+        "hieu ung chuyen canh",
+    )
+    return any(re.search(r"(?<!\w)" + term + r"(?!\w)", text) for term in terms)
+
+
+def requests_unslop_design(prompt: str) -> bool:
+    """Detect UI design, design-planning, and unslop/redline requests so unslop is always applied."""
+    if excludes_motion_director(prompt):
+        return False
+    text = unicodedata.normalize("NFD", prompt[:8192].casefold())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"[^\w]+", " ", text.replace("đ", "d")).strip()
+    terms = (
+        "unslop",
+        "unslopping",
+        "vibecoded",
+        "vibe coded",
+        "ai looking ui",
+        "ai slop",
+        "ui redline",
+        "redline pass",
+        "khu slop",
+        "giao dien nhin giong ai",
+        "plan thiet ke",
+        "len plan thiet ke",
+        "ke hoach thiet ke",
+        "thiet ke giao dien",
+        "thiet ke ui",
+        "thiet ke ux",
+        "design plan",
+        "ui plan",
+        "ui design",
+        "ux design",
+        "screen design",
+        "wireframe",
+        "wireframes",
+    )
+    return any(re.search(r"(?<!\w)" + term + r"(?!\w)", text) for term in terms)
+
+
 def route_skills(
     *,
     prompt: str = "",
@@ -236,6 +356,7 @@ def route_skills(
 
     selected_mode: str | None = None
     selected_source = source
+    skills_root = (root / "skills").resolve()
     try:
         auto_detect = document.get("auto_detect", True)
         if not isinstance(auto_detect, bool):
@@ -267,6 +388,25 @@ def route_skills(
                     errors=[message],
                 )
             selected_names = list(mode_map[selected_mode])
+            if (
+                auto_detect
+                and (selected_mode == "design" or requests_unslop_design(prompt))
+                and "unslop" not in selected_names
+                and (skills_root / "unslop" / "SKILL.md").is_file()
+                and _enabled_value(settings.get("unslop", {}), "unslop") != "false"
+            ):
+                selected_names.append("unslop")
+            if (
+                auto_detect
+                and requests_motion_director(prompt)
+                and "motion-director" not in selected_names
+                and (skills_root / "motion-director" / "SKILL.md").is_file()
+                and _enabled_value(
+                    settings.get("motion-director", {}), "motion-director"
+                )
+                != "false"
+            ):
+                selected_names.append("motion-director")
             for name, value in settings.items():
                 if not isinstance(name, str):
                     raise ValueError("skills contains a non-string skill name")
@@ -287,7 +427,6 @@ def route_skills(
 
     # Validate before applying the cap so a bad configured path can never be
     # hidden by ordering or truncation.
-    skills_root = (root / "skills").resolve()
     if not skills_root.is_dir():
         return _result(
             status="error",

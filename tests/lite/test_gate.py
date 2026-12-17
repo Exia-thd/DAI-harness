@@ -2412,7 +2412,9 @@ class TestVerifyGateSh:
             ),
             "turn": f"{platform}-routing-reentry",
             "session_id": f"{platform}-bounded-session",
-            "stop_hook_active": True,
+            # Claude sends stop_hook_active=false on the first Stop and true on
+            # the re-entry that follows a block; other hosts keep the payload.
+            "stop_hook_active": platform != "claude",
         }
         state_dir = self.tmp / ".daiharness" / "runtime" / "stop-attempts"
         env = {**os.environ, "DAIHARNESS_STOP_STATE_DIR": str(state_dir)}
@@ -2427,6 +2429,8 @@ class TestVerifyGateSh:
             env=env,
             input=json.dumps(payload),
         )
+        if platform == "claude":
+            payload["stop_hook_active"] = True
         second = subprocess.run(
             command,
             capture_output=True,

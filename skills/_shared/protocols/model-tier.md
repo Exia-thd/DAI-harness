@@ -65,6 +65,10 @@ This record is compact task state, not a new durable report.
 | `scout` | Mechanical inventory, bounded read-only search, status extraction |
 | `builder` | Normal implementation, synthesis, testing, and code review |
 | `expert` | Security, schema, public API, concurrency, disagreement, or high-stakes independent review |
+| `planner` | STANDARD/DEEP planning and design decisions (read-only; no edit tools) |
+| `reviewer` | Independent adversarial review of finished changes (read-only; no edit tools) |
+
+Role tiers (`planner`, `reviewer`) name the job itself rather than a ladder step; when configured, they outrank `agent_types` on Codex and fall back to `expert` under HARD signals on Claude Code if their configured model is not verified.
 
 Small or serial tasks stay in the parent agent. Parallel work uses two or three
 workers only when scopes are genuinely independent; mechanical inventory may use

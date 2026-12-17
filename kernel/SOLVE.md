@@ -41,7 +41,7 @@ Optimization requires an explicit KPI/SLA, measured bottleneck, known resource/c
 
 **Question/review:** search only enough evidence to answer the question or prove the finding.
 
-**UI DESIGN GATE / PIPELINE VISUAL GATE — proportional:** pipeline `visual-grounding.md` establishes the visual basis before a visual specialist runs. Major work records **Existing design-system audit**, source refs, **Tokens:** extracted style DNA, **Component states:** reachable states, **Responsive behavior matrix** / camera conditions, and prohibited drift; local fixes inspect only affected refs/states/viewports.
+**UI DESIGN GATE / PIPELINE VISUAL GATE — proportional:** pipeline `visual-grounding.md` establishes the visual basis before a visual specialist runs, and **all UI design and design-planning work MUST apply `skills/unslop/LITE.md`** (5-line Direction or Keep-Brand Color Role Table, Slop Triage, and 9-pass Redline + Template Check). Major work records **Existing design-system audit**, source refs, **Tokens:** extracted style DNA, **Component states:** reachable states, **Responsive behavior matrix** / camera conditions, and prohibited drift; local fixes inspect only affected refs/states/viewports.
 
 There is no separate plan-score or plan-validation ritual for `QUICK` work.
 

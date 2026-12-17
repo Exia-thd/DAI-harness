@@ -33,6 +33,7 @@ RISKS = frozenset({"quick", "standard", "hard"})
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 TREE_FINGERPRINT_RE = re.compile(r"^(?:TREE|NONGIT):[0-9a-f]{64}$")
+CONTENT_FINGERPRINT_RE = re.compile(r"^CONTENT:[0-9a-f]{64}$")
 MAX_EVIDENCE_BYTES = 4 * 1024 * 1024
 
 # --- Portable filesystem primitives -----------------------------------------
@@ -178,6 +179,8 @@ _FINGERPRINT_RUNTIME_DIRS = frozenset(
         ".daiharness/local-ci-venv",
         ".daiharness/memory-bank",
         ".daiharness/metrics",
+        # Written by the local-ci commit hook on every commit.
+        ".daiharness/reports/local-ci",
         ".daiharness/runtime",
         ".daiharness/subagent-context",
         ".daiharness/telemetry",
@@ -771,6 +774,11 @@ def schema_errors(ev: Any) -> list[str]:
         errors.append(
             "FORGED: tree_sha must be an exact TREE:<sha256> or NONGIT:<sha256> fingerprint"
         )
+    if "content_sha" in ev and not (
+        isinstance(ev["content_sha"], str)
+        and CONTENT_FINGERPRINT_RE.fullmatch(ev["content_sha"])
+    ):
+        errors.append("FORGED: content_sha must be an exact CONTENT:<sha256> digest")
     if not isinstance(ev.get("output"), str):
         errors.append("FORGED: 'output' must be a string")
     output_sha = ev.get("output_sha256")
@@ -988,7 +996,11 @@ class FingerprintUnavailable(RuntimeError):
     """
 
 
-def worktree_fingerprint(workspace: Path) -> str:
+def worktree_fingerprint(
+    workspace: Path,
+    *,
+    content_records_out: list[str] | None = None,
+) -> str:
     """Hash HEAD plus staged/unstaged tracked, untracked, and ignored source state.
 
     Explicit verifier-owned runtime state is excluded so evidence capture,
@@ -996,6 +1008,10 @@ def worktree_fingerprint(workspace: Path) -> str:
     Project configuration and arbitrary ignored files remain covered. Unlike the
     old DIRTY fallback, every covered state is represented by an exact digest
     and same-HEAD changes are not accepted.
+
+    When ``content_records_out`` is supplied for a Git worktree, append the
+    covered path content records (everything except the HEAD and index
+    records). It never changes the returned fingerprint.
     """
 
     # A failed git call is not the same answer as "this is not a repository".
@@ -1039,6 +1055,7 @@ def worktree_fingerprint(workspace: Path) -> str:
     try:
         head = _run_git(workspace, ["rev-parse", "HEAD"], check=True).decode().strip()
         index_records = []
+        index_metadata: dict[str, str] = {}
         submodule_paths: list[str] = []
         for record in _run_git(workspace, ["ls-files", "-s", "-z"]).split(b"\0"):
             if not record:
@@ -1048,6 +1065,7 @@ def worktree_fingerprint(workspace: Path) -> str:
             if not _ignored_verify_path(relative):
                 metadata_text = metadata.decode("ascii", "replace")
                 index_records.append("index|" + relative + "|" + metadata_text)
+                index_metadata[relative] = metadata_text
                 if metadata_text.startswith("160000 "):
                     submodule_paths.append(relative)
         tracked = _git_paths(workspace, ["ls-files", "-z"], skip_derived=True)
@@ -1062,20 +1080,37 @@ def worktree_fingerprint(workspace: Path) -> str:
             skip_derived=True,
         )
         records = [f"HEAD|{head}", *sorted(index_records)]
-        records.extend(
-            _actual_record(workspace, relative)
-            for relative in sorted(set(tracked))
-            if not _ignored_verify_path(relative)
-        )
+        for relative in sorted(set(tracked)):
+            if not _ignored_verify_path(relative):
+                record = _actual_record(workspace, relative)
+                records.append(record)
+                if content_records_out is not None:
+                    content_records_out.append(record)
         for relative in sorted(set((*untracked, *ignored))):
             if not _ignored_verify_path(relative):
-                records.extend(_untracked_record(workspace, relative))
+                for record in _untracked_record(workspace, relative):
+                    records.append(record)
+                    if content_records_out is not None:
+                        content_records_out.append(record)
         for relative in sorted(set(submodule_paths)):
+            if relative.strip("/") in ("", "."):
+                # Only reachable when git resolved an outer repository's gitlink
+                # for this very directory; recursing would loop on itself.
+                continue
             submodule = workspace / relative
-            nested = (
-                worktree_fingerprint(submodule) if submodule.is_dir() else "MISSING"
-            )
-            records.append(f"submodule|{relative}|{nested}")
+            if not submodule.is_dir():
+                nested = "MISSING"
+            elif not (submodule / ".git").exists():
+                # An uninitialized submodule is an empty folder. Running git in
+                # it discovers the parent repository, so hash only the gitlink.
+                gitlink = index_metadata.get(relative, "").split(" ")
+                nested = "UNINIT:" + (gitlink[1] if len(gitlink) > 1 else "")
+            else:
+                nested = worktree_fingerprint(submodule)
+            submodule_record = f"submodule|{relative}|{nested}"
+            records.append(submodule_record)
+            if content_records_out is not None:
+                content_records_out.append(submodule_record)
         digest = hashlib.sha256()
         for record in records:
             digest.update(record.encode("utf-8", "surrogateescape"))
@@ -1087,6 +1122,33 @@ def worktree_fingerprint(workspace: Path) -> str:
         raise FingerprintUnavailable(
             f"the worktree could not be fingerprinted: {error}"
         ) from error
+
+
+def worktree_fingerprints(workspace: Path) -> tuple[str, str | None]:
+    """Return the exact tree fingerprint and its HEAD/index-free content digest.
+
+    The content digest covers the same tracked, untracked, ignored, and
+    submodule records as the exact fingerprint, minus HEAD and the index, so a
+    commit that changes no covered content keeps the same digest. Paths that do
+    not exist hash the same whether Git tracks them or not. It is ``None`` when
+    the exact fingerprint is not a Git ``TREE`` fingerprint.
+    """
+    content_records: list[str] = []
+    tree = worktree_fingerprint(workspace, content_records_out=content_records)
+    if not tree.startswith("TREE:"):
+        return tree, None
+    digest = hashlib.sha256(b"content-v1\0")
+    for record in sorted(set(content_records)):
+        if record.endswith("|MISSING"):
+            continue
+        digest.update(record.encode("utf-8", "surrogateescape"))
+        digest.update(b"\0")
+    return tree, f"CONTENT:{digest.hexdigest()}"
+
+
+def worktree_content_fingerprint(workspace: Path) -> str | None:
+    """Return only the HEAD/index-free content digest of ``workspace``."""
+    return worktree_fingerprints(workspace)[1]
 
 
 def changed_files(workspace: Path) -> list[str]:
@@ -1108,11 +1170,25 @@ def changed_files(workspace: Path) -> list[str]:
 
 
 def hard_signal(workspace: Path, files: Iterable[str]) -> bool:
-    file_list = list(files)
+    file_list = [path for path in files if not _ignored_verify_path(path)]
     pieces: list[str] = [*file_list]
     try:
         for args in (("diff", "--no-ext-diff"), ("diff", "--cached", "--no-ext-diff")):
-            pieces.append(_run_git(workspace, list(args)).decode("utf-8", "replace"))
+            # Runtime logs can contain the gate's own payment-related errors.
+            # Filter paths before reading either diff, just as changed_files does.
+            # Disable rename folding so removed payment code remains observable.
+            diff_args = [*args, "--no-renames"]
+            paths = [
+                path
+                for path in _git_paths(workspace, [*diff_args, "--name-only", "-z"])
+                if not _ignored_verify_path(path)
+            ]
+            if paths:
+                pieces.append(
+                    _run_git(
+                        workspace, ["--literal-pathspecs", *diff_args, "--", *paths]
+                    ).decode("utf-8", "replace")
+                )
     except (OSError, subprocess.SubprocessError, RuntimeError):
         pass
     for relative in file_list:

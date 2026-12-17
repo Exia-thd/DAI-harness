@@ -17,10 +17,15 @@
 # kernel/VERIFY.md and kernel/ESCALATE.md now state what is enforced and what is
 # not, rather than promising the unported half.
 #
-# One entry - test_codex_mapped_symlink_evidence_is_blocked_without_fallback -
-# skips rather than fails on a host that cannot create symlinks (Windows
-# without Developer Mode). It stays listed because it still fails where the
-# fixture can be built; a skip is not a fix.
+# test_codex_mapped_symlink_evidence_is_blocked_without_fallback is no longer
+# listed, but it is not fixed. Until the November 2026 upstream port it failed
+# here while building its evidence fixture, before reaching its symlink check;
+# the port repaired the fixture, so on a host that cannot create symlinks
+# (Windows without Developer Mode) it now skips, and the gate counts a skip as
+# not failing. The Codex mapped-evidence path it guards is still unported, so
+# on a host that can create symlinks it is expected to fail and will surface as
+# a new failure - the right signal, not one to baseline away (unverified here,
+# because this host cannot build the symlink).
 tests/lite/test_gate.py::TestDirtyBaseline::test_unstaged_source_change_after_evidence_mismatches_same_head_and_index
 tests/lite/test_gate.py::TestEvidenceV2BypassRegressions::test_hard_payment_requires_approved_strong_chain_and_mutation_match
 tests/lite/test_gate.py::TestEvidenceV2BypassRegressions::test_link_traversal_and_same_tree_red_mutation_rejected
@@ -30,5 +35,4 @@ tests/lite/test_gate.py::TestEvidenceV2BypassRegressions::test_signed_review_rej
 tests/lite/test_gate.py::TestEvidenceV2BypassRegressions::test_signed_review_rejects_replayed_review_for_different_turn
 tests/lite/test_gate.py::TestEvidenceV2BypassRegressions::test_signed_review_rejects_untrusted_attacker_key
 tests/lite/test_gate.py::TestEvidenceValidation::test_missing_evidence_blocked
-tests/lite/test_gate.py::TestVerifyGateSh::test_codex_mapped_symlink_evidence_is_blocked_without_fallback
 tests/lite/test_gate.py::test_verify_gate_selftest

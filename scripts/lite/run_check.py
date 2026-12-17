@@ -31,6 +31,7 @@ from evidence_common import (
     schema_errors,
     sha256_text,
     worktree_fingerprint,
+    worktree_fingerprints,
 )
 
 
@@ -437,10 +438,13 @@ def main() -> None:
         "output_truncated": output_truncated,
         "timestamp_utc": timestamp_utc,
         "workspace": str(workspace),
-        # Compute only after the command; .daiharness/verify is excluded by the helper.
-        "tree_sha": _tree_sha(workspace),
         "reviewer": reviewer,
     }
+    # Compute only after the command; .daiharness/verify is excluded by the helper.
+    tree_sha, content_sha = worktree_fingerprints(workspace)
+    ev["tree_sha"] = tree_sha
+    if content_sha is not None:
+        ev["content_sha"] = content_sha
     if args.risk is not None:
         ev["risk"] = args.risk
     if links:

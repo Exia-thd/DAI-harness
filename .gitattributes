@@ -23,3 +23,6 @@ src/codegraph/reference/snapshot/** text eol=lf
 templates/game/ui-kit/** -text
 tests/game/fixtures/phaser4-lifecycle/** -text
 tests/game/fixtures/threejs-lifecycle/** -text
+
+# Vendored third-party skill scripts stay byte-identical to upstream.
+skills/ui-ux-pro-max/scripts/** -whitespace

@@ -62,7 +62,9 @@ from evidence_common import (  # noqa: E402
     redact,
     resolve_evidence_link,
     schema_errors,
+    CONTENT_FINGERPRINT_RE,
     worktree_fingerprint,
+    worktree_fingerprints,
 )
 
 # ── configuration ─────────────────────────────────────────────────────────────
@@ -138,17 +140,31 @@ def _workspace() -> Path:
     return Path.cwd().resolve()
 
 
-def _current_tree_sha(workspace: Path) -> str:
-    """Delegate to the same fingerprint the evidence writer uses.
+def _current_tree_sha(workspace: Path, evidence: dict[str, Any] | None = None) -> str:
+    """Return the current exact fingerprint, as seen by ``evidence``.
 
-    run_check.py records tree_sha via evidence_common.worktree_fingerprint,
-    which hashes content and yields TREE:<sha256>. This module computed its own
-    DIRTY:<head>:<index> instead, so on any dirty worktree the reader and the
-    writer produced incomparable strings and the tree check could never agree.
-    kernel/VERIFY.md describes the content-based fingerprint, not the head/index
-    pair, so the shared implementation is the correct one.
+    When ``evidence`` records a ``content_sha`` and only HEAD/index changed (for
+    example the evidenced work was committed), the current content digest
+    still equals it and the evidence's own ``tree_sha`` is returned. Any
+    covered content change, or evidence without ``content_sha``, keeps the
+    exact comparison.
     """
-    return worktree_fingerprint(workspace)
+    expected_content = evidence.get("content_sha") if evidence is not None else None
+    if not (
+        isinstance(expected_content, str)
+        and CONTENT_FINGERPRINT_RE.fullmatch(expected_content)
+    ):
+        return worktree_fingerprint(workspace)
+    current_tree, current_content = worktree_fingerprints(workspace)
+    expected_tree = evidence.get("tree_sha")
+    if (
+        current_tree != expected_tree
+        and isinstance(expected_tree, str)
+        and expected_tree.startswith("TREE:")
+        and current_content == expected_content
+    ):
+        return expected_tree
+    return current_tree
 
 
 def _declared_files() -> list[str]:
@@ -240,12 +256,24 @@ def _find_evidence(project_root: Path, turn_env: str) -> Path | None:
         if stat.S_ISREG(info.st_mode):
             files.append((info.st_mtime_ns, path))
     files.sort(key=lambda item: item[0], reverse=True)
-    current_tree = _current_tree_sha(project_root)
+    current_tree, current_content = worktree_fingerprints(project_root)
     for _, path in files:
         try:
             candidate = read_evidence_json(project_root, path)
         except ValueError:
             continue
+        candidate_tree = current_tree
+        candidate_content = candidate.get("content_sha")
+        expected_tree = candidate.get("tree_sha")
+        if (
+            isinstance(candidate_content, str)
+            and CONTENT_FINGERPRINT_RE.fullmatch(candidate_content)
+            and current_tree != expected_tree
+            and isinstance(expected_tree, str)
+            and expected_tree.startswith("TREE:")
+            and current_content == candidate_content
+        ):
+            candidate_tree = expected_tree
         if (
             candidate.get("schema_version") == SCHEMA_VERSION
             and candidate.get("phase") in FINAL_PHASES
@@ -254,7 +282,7 @@ def _find_evidence(project_root: Path, turn_env: str) -> Path | None:
             and not _validate_output(candidate)
             and not _validate_staleness(candidate)
             and not _validate_workspace(candidate, project_root)
-            and not _validate_tree(candidate, current_tree)
+            and not _validate_tree(candidate, candidate_tree)
         ):
             return path
     return None
@@ -336,7 +364,7 @@ def _final_replay_records(
         # Reuse the caller's pre-replay fingerprint. Recomputing it here cost a
         # second full walk of the worktree for an answer already in hand.
         if current_tree is None:
-            current_tree = _current_tree_sha(project_root)
+            current_tree = _current_tree_sha(project_root, evidence)
         if evidence.get("tree_sha") != current_tree:
             return []
     except FingerprintUnavailable:
@@ -443,7 +471,7 @@ def _replay_final_commands(
                 )
 
         try:
-            replay_tree = _current_tree_sha(project_root)
+            replay_tree = _current_tree_sha(project_root, evidence)
         except FingerprintUnavailable as error:
             errors.append(f"REPLAY: {error}")
             break
@@ -457,7 +485,7 @@ def _replay_final_commands(
 
     # Recompute after all final commands, including when commands are deduplicated.
     try:
-        final_tree = _current_tree_sha(project_root)
+        final_tree = _current_tree_sha(project_root, evidence)
     except FingerprintUnavailable as error:
         return [*errors, f"REPLAY: {error}"]
     if final_tree != evidence.get("tree_sha") and not mutated_worktree:
@@ -656,7 +684,7 @@ def completion_checks(
     rather than silently omitted, so a hard-risk turn cannot read as complete.
     """
     try:
-        current_tree = _current_tree_sha(project_root)
+        current_tree = _current_tree_sha(project_root, evidence)
     except FingerprintUnavailable as error:
         # Fail closed, but say so in the gate's own vocabulary. Letting this
         # escape crashed the process with a traceback instead of a verdict, and

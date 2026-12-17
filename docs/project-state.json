@@ -1166,16 +1166,42 @@
           "anchor": "evidence-schema-v2"
         }
       ]
+    },
+    {
+      "id": "repair-project-memory",
+      "title": "Repair project memory and restore it after compaction",
+      "type": "bug",
+      "status": "done",
+      "priority": "high",
+      "owner": "DAI Harness maintainers",
+      "acceptance": [
+        "`memory_flow.py` loads `mem0-v2.py`; capture, replay, recent and session isolation work end to end in a fresh repository.",
+        "Every `continuity` attribute and call the memory layer uses exists and matches the callee signature, pinned by a test.",
+        "A Claude Code Stop captures the turn and a SessionStart after compact or resume restores it, through the checked-in hook commands.",
+        "The capture budget exceeds the measured capture cost on this repository and fits inside the checked-in Stop hook timeouts."
+      ],
+      "references": [
+        {
+          "path": "docs/guides/dai-memory.md"
+        }
+      ]
     }
   ],
   "status": {
     "lifecycle": "active",
     "health": "on_track",
     "phase": "SUSTAIN",
-    "summary": "H2's canonical trajectory ledger now exists. `HarnessAdapter v1` had shipped binding a resume token to `ledgerOffset` and `ledgerHeadHash` and returning a `ledgerOffset` from `checkpoint()`, while a repository-wide search for either field matched only the adapter and its own test: the contract referenced a ledger that was never built. `mcp/src/runtime/trajectory-ledger.ts` is that ledger, built to the shape H1 had already committed to. Three properties are tests rather than claims. Reconstruction is deterministic, because every event carries its own `atMs` and a hash over the previous head, so a recorded sequence replays to the identical head on any host at any later time; two ledgers driven through the same script with independent clocks agree, and one started at a different epoch does not. There is exactly one terminal event and it is last, because the closing path is its only writer and writes it after the disposers have run -- a nested scope writes `scope.closed` instead, since a child finishing is not the session finishing. Closing is idempotent, because a disposer that runs twice is how a lifecycle corrupts the resource it was meant to release. Twenty tests passing on the first run was treated as a weak signal: five mutations, one per load-bearing invariant, were each applied alone and each turned the suite red, and the restored file was checked byte-for-byte against the original. The ledger is not yet durable, so `trajectory-lifecycle` stays planned until it can answer the question `ResumeBinding.ledgerHeadHash` exists to ask. Durability needs a private directory, and measuring that premise before building on it found a separate defect. ADR-014 recorded that CPython translates a directory's `mode=0o700` into a restrictive Windows DACL. Node does not: measured under a workspace deliberately granting the local Users group inheritable read, `mkdir(mode 0o700)`, that same call followed by `chmod(0o700)`, a file opened `0o600`, and a file inside the `0o700` directory all left `S-1-5-32-545` with access, where CPython left none. `lifecycle-lease.ts` relies on exactly that pattern to protect a store holding each lease's `ownerToken`, a 32-byte capability secret, and its root is redirectable through `DAIHARNESS_MCP_LEASE_ROOT` with no containment check -- the same vacuous-guard-plus-redirectable-root shape already fixed on the Python side, in a language the earlier measurement did not cover. It is recorded as `mcp-private-root-basis` and is the first next action, because the durable journal must not be built on a mode that does nothing.",
-    "updated_at": "2026-11-12T17:39:35+07:00",
+    "summary": "Project memory was dead from 2026-11-05 until this change, and nothing said so. `memory_flow.py` loaded its core with `Path(__file__).with_name(\"scripts/lite/dai_memory.py\")`, which raises `ValueError` because `with_name` takes a bare name, so every capture, context and recent call returned `{\"status\": \"degraded\"}` and the callers treated that as an empty result. Fixing the path exposed two more layers in turn: the core called three `continuity` helpers that did not exist, and passed a `ttl_seconds` keyword that `write_checkpoint` did not accept. Rather than fix them one traceback at a time, every attribute the memory layer reads from `continuity` and every call's keywords and arity were compared against the callee by AST; exactly those three gaps remained, and `test_memory_flow_core_module.py` now pins the module path, the called methods, the referenced helpers and the call signatures so this class of break fails a test instead of degrading in silence. The upstream native memory hook is ported as `scripts/memory/native_hook.py` and wired into Claude Code and Codex: Stop captures the turn's handoff and SessionStart after `compact` or `resume` restores it. Porting it as written would have shipped a hook that never captured anything here. Only capture fingerprints the worktree, and that took 4.6-4.7 s on this repository against a 1.5 s child budget, so every real capture would have timed out and, the hook being fail-open, been dropped without a sign; the upstream repository has the same defect at 8.4 s. Capture now runs under its own 15 s budget inside a 20 s Stop hook, while reads keep 2 s, and tests pin the budgets to the checked-in timeouts and to the measured cost. The rest of the November upstream port (evidence `content_sha`, recurring-violation proposals, redaction, role tiers, the OpenSpec adapter, the MCP transition gate and five design skills) is recorded in `openspec/changes/adopt-upstream-nov-2026`, whose task list was corrected: the verifier bundle exemption it claimed was ported is not applicable, because DAI Harness has no fix-chain validation for it to relax.",
+    "updated_at": "2026-12-18T00:40:00+07:00",
     "blockers": [],
-    "risks": [],
+    "risks": [
+      {
+        "id": "memory-capture-budget-scales-with-worktree",
+        "title": "Stop capture fingerprints the whole worktree; a repository much larger than this one can exceed the 15 s capture budget, and the fail-open hook then drops the handoff without a sign.",
+        "owner": "Runtime maintainers",
+        "mitigation": "The budget is about 3x the cost measured here (4.6-4.7 s) and a test ties it to the checked-in Stop timeouts; re-measure and raise both together if capture is seen to time out."
+      }
+    ],
     "next_actions": [
       {
         "id": "mcp-private-root-basis",
@@ -1192,6 +1218,18 @@
       {
         "id": "snapshot-mount-node-modules",
         "title": "Mount node_modules into the roadmap replay snapshot instead of copying it: it is 21 percent of the unit suite's cost and is in neither SNAPSHOT_EXCLUDED_DIRS nor VERIFIER_VOLATILE_MOUNTS.",
+        "owner": "Runtime maintainers",
+        "due_date": null
+      },
+      {
+        "id": "windows-turn-baseline",
+        "title": "Design a Windows-capable turn baseline for the stop gate: the upstream turn_scope refuses to anchor one on Windows, so pre-existing dirty files force evidence on read-only turns there.",
+        "owner": "Runtime maintainers",
+        "due_date": null
+      },
+      {
+        "id": "mcp-types-crlf",
+        "title": "Normalise mcp/src/middleware/types.ts to LF: its committed blob has CRLF since 2026-09-30 and fails `eslint src/` with 226 prettier findings.",
         "owner": "Runtime maintainers",
         "due_date": null
       }

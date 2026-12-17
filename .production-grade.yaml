@@ -25,6 +25,16 @@ subagents:
       reasoning_effort: "high"
     tiers: {}
     agent_types: {}
+  claude:
+    # Claude Code Agent tool: tier -> plugin agent (model pinned in agents/*.md
+    # frontmatter) plus a model alias that is passed only when the active
+    # Agent tool schema advertises it; otherwise the parent model is inherited.
+    tiers:
+      scout: { agent: "daiharness-scout", model: "haiku" }
+      builder: { agent: "daiharness-builder", model: "sonnet" }
+      expert: { agent: "daiharness-expert", model: "opus" }
+      planner: { agent: "daiharness-planner", model: "fable" }
+      reviewer: { agent: "daiharness-reviewer", model: "fable" }
 
 token_tracking:
   enabled: true

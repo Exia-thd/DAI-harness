@@ -170,9 +170,21 @@ skills:
     has_lite_md: true
     version: 1.0.0
 
+  - name: emil-design-eng
+    type: canonical
+    has_skill_md: true
+    has_lite_md: true
+    version: 1.0.0
+
   - name: frontend
     type: alias
     alias_target: frontend-engineer
+    has_skill_md: true
+    has_lite_md: true
+    version: 1.0.0
+
+  - name: frontend-design
+    type: canonical
     has_skill_md: true
     has_lite_md: true
     version: 1.0.0
@@ -292,6 +304,12 @@ skills:
     version: 1.0.0
 
   - name: mobile-tester
+    type: canonical
+    has_skill_md: true
+    has_lite_md: true
+    version: 1.0.0
+
+  - name: motion-director
     type: canonical
     has_skill_md: true
     has_lite_md: true
@@ -466,6 +484,18 @@ skills:
     version: 1.0.0
 
   - name: ui-designer
+    type: canonical
+    has_skill_md: true
+    has_lite_md: true
+    version: 1.0.0
+
+  - name: ui-ux-pro-max
+    type: canonical
+    has_skill_md: true
+    has_lite_md: true
+    version: 1.0.0
+
+  - name: unslop
     type: canonical
     has_skill_md: true
     has_lite_md: true
