@@ -10,6 +10,12 @@
 # committed bundle and leaves it permanently reported as modified.
 src/cli/dist/** text eol=lf
 
+# Prettier enforces LF (its default endOfLine) on these TypeScript sources, and
+# local CI runs it and eslint over them. A core.autocrlf checkout wrote CRLF,
+# so `eslint src/` failed with one prettier finding per line of an unedited file.
+mcp/src/**/*.ts text eol=lf
+src/cli/src/**/*.ts text eol=lf
+
 # The reference graph is a 12MB frozen snapshot, not a source file. Pinning it
 # keeps core.autocrlf from rewriting every record on checkout and reporting the
 # whole snapshot as permanently modified, the same reason src/cli/dist is pinned.

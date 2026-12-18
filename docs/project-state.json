@@ -1192,7 +1192,7 @@
     "health": "on_track",
     "phase": "SUSTAIN",
     "summary": "The Windows process census no longer lets a recycled parent pid adopt an older process. Toolhelp32 keeps each process's creator pid after the creator exits, so when a job leader drew that pid, the supervisor counted an unrelated, older process (in the captured run, a `tail.exe` from the calling shell) as an escaped descendant, terminated the leader and quarantined the job. That was the intermittent failure of `test_three_real_supervisors_serialize_heavy_effects`, about 1 run in 40 under process churn. `process_census._windows_rows` now drops a parent link whose parent was born after the child, including an exited leader still held open by its Popen handle, and keeps links whose parent birth is unknown so an orphaned descendant is still reached. Unit tests cover the rows and a supervise() regression; 0 of 80 churned runs failed afterwards. Project memory, repaired in the previous change, is unchanged.",
-    "updated_at": "2026-12-18T11:04:55+07:00",
+    "updated_at": "2026-12-18T18:12:17+07:00",
     "blockers": [],
     "risks": [
       {
@@ -1224,12 +1224,6 @@
       {
         "id": "windows-turn-baseline",
         "title": "Design a Windows-capable turn baseline for the stop gate: the upstream turn_scope refuses to anchor one on Windows, so pre-existing dirty files force evidence on read-only turns there.",
-        "owner": "Runtime maintainers",
-        "due_date": null
-      },
-      {
-        "id": "mcp-types-crlf",
-        "title": "Normalise mcp/src/middleware/types.ts to LF: its committed blob has CRLF since 2026-09-30 and fails `eslint src/` with 226 prettier findings.",
         "owner": "Runtime maintainers",
         "due_date": null
       }
