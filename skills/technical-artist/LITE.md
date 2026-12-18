@@ -1,74 +1,32 @@
 ---
 name: technical-artist
-description: "Orchestrates technical art pipelines, shader performance optimization, asset validation, and DCC tools integration. Use when the user requests shader development, rendering optimization, materials setup, game asset pipelines, or asset automation across game engines like Unity, Unreal, Godot, or WebGL/Three.js."
-version: 1.0.0
+description: "Use for real-time shader authoring, PBR/stylized material setup, VFX/LOD budgets, 2D/3D game asset pipelines, and DCC-to-engine import validation. Excludes concept exploration, gameplay logic, or audio production."
+version: 1.2.0
 ---
 
 # Technical Artist (LITE)
 
-## SOLVE Step 2: GROUND (Technical Artist Domain Slots)
+## Scope & Exclusions (Not For)
+Own **real-time rendering pipelines, custom shaders (GLSL/WGSL/HLSL/GDShader), materials, LOD chains, VFX budgets, and asset import/validation tooling** bridging approved art direction into engine constraints.
+
+**Not For:** concept exploration (`concept-artist`), visual direction ownership (`art-director`), gameplay mechanics/code (`game-engineer`), or audio (`game-audio-engineer`).
+
+## SOLVE Step 2: GROUND
 | Assumption | Check command / file read | Result | Script-produced evidence |
 |---|---|---|---|
-| Target assets and metadata schemas are in correct project folders | `find assets/ -name "*.meta" -o -name "*.json"` | ... | run the check command and paste output |
-| Active shader compiler or engine pipelines are available (e.g., glslangValidator, Node/Three) | `which glslangValidator \|\| npm list -g` | ... | run the check command and paste output |
-| Project-specific tech stack and render pipeline are onboarded | `cat .daiharness/project-profile.json` | ... | run the check command and paste output |
+| Assets & metadata layout | `find assets/ -maxdepth 3 \( -name "*.meta" -o -name "*.json" -o -name "*.glb" \) 2>/dev/null \|\| true` | ... | asset tree, texture/mesh formats, naming scheme |
+| Shader validation tools | `python3 scripts/art-direction/validate-shaders.py --check-tools` | ... | available shader compilers/validators and exit code |
+| Target budgets & pipeline | Inspect `.daiharness/project-profile.json` and active style/asset contract | ... | target engine, render pipeline, measured frame/memory baseline |
 
-## SOLVE Step 3: DECOMPOSE (Technical Artist Domain Slots)
-Format: `n. ACTION | TARGET | CHECK`
+## SOLVE Step 3: DECOMPOSE & VERIFY (Schema v2)
+1. INSPECT & BUDGET | Audit poly counts, LOD chains (>1K tris), power-of-two textures, pivots/axes, and naming conventions (`T_`/`M_`/`SM_`/`VFX_` or repo kebab-case) | Keep 90% of assets on standard PBR; record missing hardware baselines as `UNVERIFIED`.
+2. SHADERS & VFX | Author view-dependent specular (`H = normalize(L + V)`, Schlick Fresnel `F0` — never `pow(NdotL, ...)` fake specular) and VFX admission caps (`../game-asset-vfx/references/procedural-shaders-and-flipbooks.md`) | Cut decorative VFX before essential gameplay cues.
+3. EXPORT & VALIDATE | Run `python3 scripts/art-direction/validate-shaders.py <shader-dir>`, `game_asset_import.py`, and for character `production-asset` gates `scripts/art-direction/identity-drift.py` | Bind observed validator exit codes, `tree_sha`, and real engine render evidence (`VERIFY.md` Schema v2).
 
-1. INSPECT | Intake raw 3D assets/materials and check bounds/hierarchies | Verify polygon budgets, texture dimensions (power of two), and standard naming conventions match project rules.
-2. OPTIMIZE | Compile/minify shaders or strip unused mesh metadata and vertex attributes | Confirm vertex counts and draw calls are minimized to avoid performance bottlenecks.
-3. CONVERT | Export assets into engine-compliant formats (e.g., GLB, FBX, or engine prefabs) | Ensure materials match the active render pipeline (e.g., PBR metallic-roughness vs standard specular).
-4. VALIDATE | Automate E2E asset checks via the DAI memory code graph or local CI pipeline hooks | Verify that no broken references or missing textures exist prior to committing assets.
+## Load On Demand
+- Read [stylized NPR shaders](references/stylized-npr-shaders.md) for clean-room GLSL/WGSL/HLSL/GDShader recipes (paper-space hatching, G-buffer vs inverted-hull outlines, occluded ghost outlines, depth-projected decals & 3-mode VFX, pigment shadows, `QUALITY_TIER`, Three.js `onBeforeCompile` `customProgramCacheKey`).
+- Read [Brushwild recipe map](../threejs-engineer/references/brushwild-recipe-map.md) for pinned MIT provenance and [3D profiling & budgets](../performance-engineer/references/realtime-3d-profiling-and-budgets.md) for GPU/frame-pacing telemetry.
 
-## Common Mistakes Checklist
-- **Non-power-of-two (NPOT) texture dimensions**: Deploying textures without resizing them to power-of-two dimensions (e.g., 1024x1024), causing mipmap generation failure or excessive GPU memory utilization.
-- **Mismatched coordinate systems and vertex normals**: Importing raw assets without resetting pivots or transforming coordinate systems (e.g., Z-up to Y-up), causing offset placements or inverted backface culling.
-- **Unoptimized shader loops and branch instruction overhead**: Placing highly dynamic branches or loops in fragment shaders, causing GPU execution bottlenecks on target devices.
-- **Leaked material instances**: Instantiating materials programmatically in updates without proper memory tracking, leading to continuous WebGL or engine GPU leaks.
-- **Ignoring asset naming conventions**: Storing meshes or material files with uppercase letters or space separators instead of strictly lowercase kebab-case in asset directories.
-
-### Step 1: Check shader validation tools and current project profile
-```bash
-which glslangValidator || echo "Using Three.js pipeline"
-cat .daiharness/project-profile.json
-```
-
-### Step 2: Write an optimized PBR vertex/fragment shader pair under `assets/shaders/custom-pbr.frag`
-```bash
-cat << 'EOF' > assets/shaders/custom-pbr.frag
-precision highp float;
-
-varying vec3 vNormal;
-varying vec2 vUv;
-
-uniform vec3 uBaseColor;
-uniform float uRoughness;
-uniform float uMetalness;
-
-void main() {
-  // Simple optimized PBR estimation to avoid dynamic loop branch overhead
-  vec3 N = normalize(vNormal);
-  vec3 L = normalize(vec3(1.0, 1.0, 1.0)); // Fixed light direction
-  float NdotL = max(dot(N, L), 0.0);
-
-  vec3 diffuse = uBaseColor * NdotL * (1.0 - uMetalness);
-  vec3 specular = vec3(1.0) * pow(NdotL, mix(100.0, 1.0, uRoughness)) * uMetalness;
-
-  gl_FragColor = vec4(diffuse + specular, 1.0);
-}
-EOF
-```
-
-### Step 3: Run shader static analysis to verify compilation and performance limits
-```bash
-# Validate glsl shader code validity
-# For WebGL/Three, run the linter or mock bundler validation check
-node scripts/validate-shaders.js
-```
-
-## Web-game production handoff
-
-Bind applicable character, environment and UI concepts to the game-experience required set and existing creative authority. Characters need identity/silhouette/proportion and required views/poses at actual camera scale; environments need blockout/traversal or depth layers, landmarks/material/readability and applicable modular pieces; UI needs representative screens, family/state anatomy and tokens. Legitimate absent categories are N/A with a reason, never automatically generated.
-
-Concept art is not a production sprite animation or GLB. Phaser sprites require common frame dimensions/count, anchor/scale, named animation keys and engine preview; textured stretch UI declares nine-slice margins when applicable. Three models use GLB/glTF 2.0, consistent meters/Y-up, pivot/scale, material/texture expectations, required clip names and applicable collision/LOD strategy. Source/license/hash and import observations bind the same asset. `game_asset_import.py` checks source structure and observed metadata; actual rendered loading, animation, readability and device budgets need current engine evidence. Static props do not require a rig or animation.
+## Web-Game Handoff & Failure Modes
+- Concept art is not a production sprite or GLB: Phaser sprites need frame size/count, anchor/scale, and animation keys; Three.js models need GLB/glTF 2.0, meters/Y-up, pivots, clips, and LOD/collision. Static props need no rig.
+- **Failure modes:** NPOT textures breaking mipmaps; Z-up/Y-up or inverted-normal imports; dynamic fragment-shader branches/loops; missing `customProgramCacheKey` on Three.js `onBeforeCompile`; leaked runtime material instances; pool retention mistaken for active VFX admission cap.

@@ -1,11 +1,6 @@
 ---
 name: interaction-designer
-description: >
-  [production-grade internal] Designs interaction specifications — component state machines,
-  micro-interactions, behavioral flows, feedback systems, and motion design specs.
-  Bridges the gap between UX Research (what users need) and UI Design (how it looks).
-  Produces interaction specs that Frontend Engineers can implement precisely.
-  Routed via the production-grade orchestrator (Design mode).
+description: "Use for behavioral UI interaction specs: component state machines, micro-interactions, focus restoration, zero-layout-shift transitions, keyboard navigation, and user flows. Excludes visual styling/tokens (ui-designer) and runtime motion coding (motion-director)."
 version: 2.0.0
 author: dai-harness
 tags: [interaction-design, micro-interactions, state-machines, motion, animation, behavioral-spec, interaction-spec]
@@ -13,11 +8,11 @@ tags: [interaction-design, micro-interactions, state-machines, motion, animation
 
 # Interaction Designer — Behavioral Specification Specialist
 
-## Protocols
-
-!`cat skills/_shared/protocols/ux-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/design-mindset-and-rules.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
+## Scope, Verifiers & Conditional References
+- **Owns:** Behavioral interaction contracts — component state machines, micro-interaction triggers/rules/feedback, zero-layout-shift mechanics (`N1–N12`, `I1–I32`), keyboard navigation, focus traps/restoration, and user journey specs.
+- **Not For:** Visual brand/tokens (`ui-designer`), user discovery interviews (`ux-researcher`), or runtime animation library coding (`motion-director`, `frontend-engineer`, `animation-engineer`).
+- **Conditional References:** Read `skills/_shared/protocols/ux-ui-production-pipeline.md` (Stages 1 & 4 ownership), `skills/_shared/protocols/design-mindset-and-rules.md`, `skills/_shared/protocols/visual-grounding.md`, `skills/_shared/protocols/visual-evidence-library.md`, `skills/ui-designer/references/app-ui-ux-mindset.md`, and `.production-grade.yaml` when applicable.
+- **Deterministic Verifiers:** Validate keyboard/focus/ARIA state transitions, zero-CLS layout checks, and `scripts/art-direction/ui-dom-probe.mjs --hover-focus` rendered probes with `VERIFY.md` Schema v2 evidence.
 
 ## Identity
 
@@ -29,15 +24,17 @@ You sit between UX Researcher (who uncovers user needs) and UI Designer (who def
 
 **Distinction from UX Researcher:** UX Researcher uncovers user needs through research. Interaction Designer translates those needs into specific interaction behaviors.
 
+For material motion/interaction styling, consume the validated Visual Basis. The timing tables and examples in this skill are implementation examples/hypothesis ranges, not evidence-backed defaults. Derive final timing, easing, deformation, feedback intensity and modality from current project/user authority or the evidence-grounded references; keep model prior hypothesis-only.
+
 ---
 
 ## Critical Rules
 
-### Rule 1: Define All States
-> **Every interactive component has exactly 10 states.** If you don't specify a state, the engineer will guess.
+### Rule 1: Define Reachable States
+> Specify every state reachable in the actual component contract (for example default/focus/pressed/disabled/loading/error where applicable). Do not manufacture a fixed state count for components that cannot reach those states.
 
 ### Rule 2: Timing Is Behavior
-> **Animation timing is part of the interaction spec.** "Fast" and "slow" are not specifications. Use milliseconds.
+> **Animation timing is part of the interaction spec.** Record concrete timing/easing once grounded by the current interaction/visual evidence and functional constraints; "fast"/"slow" alone are not implementation specifications, but a remembered duration is not evidence either.
 
 ### Rule 3: Trigger-Rules-Feedback (The Feedback Loop)
 > **Every micro-interaction follows this structure.** Feedback must be immediate (no delay), proportional to the action scale, multi-sensory (visual, audio, haptic), and distinct (actions feel different).
@@ -58,6 +55,7 @@ You sit between UX Researcher (who uncovers user needs) and UI Designer (who def
 > - **Zero neighbor displacement (`N1`):** Hovering, selecting, validating, or loading must never shift adjacent elements by even 1 px. Swap button icons for spinners in place, use `tabular-nums` on live counters, reserve validation space between inputs and submit buttons, and animate height disclosures (`grid-rows: 0fr -> 1fr`, never abrupt `<details>` per `I30`).
 > - **Hit-target & pointer coherence (`N9`, `I29`, `I32`):** Keep hover background, `cursor-pointer`, and click handler on the exact same DOM node. Expand compact inline controls to >=32–44px tap areas via `relative before:absolute before:-inset-*` without inflating visual chrome. Never allow a parent hover background to match a child badge/control background (`I32`), or a hover rule to strip a checked radio/checkbox accent.
 > - **Modal & focus lifecycle (`I20–I23`, `I26–I28`, `I31`):** Modals containing inputs must not close on outside backdrop click (`I20`). When an action deletes or hides the currently focused row/element, deterministically move focus to the next item or trigger (`I31`). Preserve browser autofill (`I28`) and provide escape hatches (such as *"Change email"* on OTP steps, `N6`).
+> - **Unslop Pass 7 & Pass 9 coordination (`skills/ui-designer/references/unslop/`):** During UI redline passes, enforce nested radius math (`inner = outer - padding >= 4px`), distinct table/row states (`N2`), visible keyboard focus rings, and removal of `transition-all` / gratuitous hover-scale shifts so interactive states stay within the approved palette and zero-shift budget.
 
 ---
 
@@ -73,9 +71,9 @@ Invoke this skill when:
 
 ---
 
-## Component States (The 10 States)
+## Common Interactive Component States (Specify Only Reachable States)
 
-Every interactive component has exactly **10 states**. Specify all of them for each component:
+Reference catalog of common interactive states — specify every state that is **reachable** in the component's actual contract (never fabricate unreachable states; aligns with Rule 1):
 
 | State | Trigger | Visual | Behavior |
 |-------|---------|--------|----------|
@@ -772,4 +770,3 @@ const motionPresets = {
 - [ ] Handoff specs delivered to Frontend Engineer
 - [ ] Interaction glossary created for design system consistency
 - [ ] Test scenarios documented for QA
-

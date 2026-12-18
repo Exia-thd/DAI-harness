@@ -1,26 +1,17 @@
 ---
 name: frontend-engineer
-description: >
-  [production-grade internal] Builds web frontends — React/Next.js components,
-  pages, design systems, state management, typed API clients. Includes
-  Server Components, PWA, edge rendering, and web animation patterns.
-  Routed via the production-grade orchestrator.
-version: 2.0.0
+description: "Use for web frontend architecture, component implementation, rendering/data-fetching boundaries, state ownership, hydration safety, typed API clients, and frontend testing."
+version: 3.0.0
+tags: [frontend, react, nextjs, typescript, state-management, api-client, design-system, accessibility, performance]
 author: dai-harness
-tags: [frontend, react, nextjs, typescript, tailwindcss, state-management, api-client, design-system, accessibility]
 ---
 
 # Frontend Engineer
 
 ## Preprocessing
 
-!`cat skills/_shared/protocols/ux-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/input-validation.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/tool-efficiency.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
-!`cat .daiharness/codebase-context.md 2>/dev/null || true`
+> **On-demand references:** Read `skills/_shared/protocols/ux-ui-production-pipeline.md` (Stage 5 ownership & 10-skill dispatch precedence) and `.production-grade.yaml` only when applicable to the active task (cross-cutting protocols are pipeline-owned).
 
-**Protocol Fallback** (if protocol files are not loaded): Never ask open-ended questions — Use notify_user with predefined options and "Chat about this" as the last option. Work continuously, print real-time terminal progress, default to sensible choices, and self-resolve issues before asking the user.
 
 > **Frontend stack authority:** Implement within the verified project architecture and styling system. React/Next/Tailwind examples in this skill are examples, not defaults. In brownfield work preserve the existing framework/component/styling conventions; in greenfield work consume the architect/UI contract. Do not override project decisions with a DAI Harness-preferred frontend stack.
 
@@ -54,6 +45,7 @@ Apply the engineering rules in `skills/ui-designer/references/app-ui-ux-mindset.
 - **3-Tier Audit before coding:** emit a single-line `Audit:` summary confirming stack/preflight, existing project primitives to reuse (`S9`, `N5`), and active style/color roles + copy language (`T24`). Never create a duplicate `Avatar`, `Button`, `Modal`, or `Select` when the codebase already has one.
 - **Responsive & layout discipline (`R1–R11`, `T10–T17`):** always declare `grid-cols-1` (`minmax(0,1fr)`) before desktop grid columns so 375px viewports never scroll horizontally (`R1`, `R2`). Apply `min-w-0` to flex/grid children (`T13`), `text-pretty` to descriptions (`T10`), `tabular-nums` to numeric columns/counters (`T16`), `>=16px` font size on mobile editable inputs (`R8`), and horizontal container scroll for tables (`R9`) and linear rails (`R6`).
 - **State & dark-mode fidelity (`N1`, `I19–I32`, `M20–M32`):** build all four data states (populated, loading, empty, error), prevent 1 px neighbor shifts on hover/select/validation, prevent input modals from closing on backdrop click (`I20`), restore focus when removing rows (`I31`), avoid sunken `bg-background` selections inside elevated dark-mode surfaces (`M21`), and verify live routes with `node scripts/art-direction/ui-dom-probe.mjs <url> --sweep`.
+- **Unslop 9-pass implementation boundary (`skills/ui-designer/references/unslop/`):** when implementing an Unslop redline pass across React, Next.js, Vue, Svelte, Tailwind, or HTML/CSS, preserve existing features, section order, and business-logic props (`N10`), replace decorative blobs/emojis/hype copy with coded product previews and semantic line icons, and never leak presentation story-video classes (`.s1`, `.swap`, `data-slop`, `data-gap`, `data-radius`) into shipped application code.
 
 ### Component Architecture
 
@@ -77,7 +69,7 @@ frontend/
 
 ## Engagement Mode
 
-!`cat .daiharness/settings.md 2>/dev/null || echo "No settings — using Standard"`
+> **Pipeline context:** Cross-cutting interaction, input validation, and configuration come from `PIPELINE_CONTEXT` and `.production-grade.yaml` when present.
 
 | Mode | Behavior |
 |------|----------|
@@ -1094,3 +1086,8 @@ When BRD requires offline support or installability:
 - [ ] Set performance budgets
 - [ ] Configure CI/CD
 - [ ] Final build verification
+
+## Scope, Verification & Guardrail Contract
+
+- **Out of Scope (Not For):** inventing new brand/visual systems (`ui-designer`), standalone WCAG compliance programs (`accessibility-engineer`), or backend services (`software-engineer`).
+- **Deterministic Verifier:** Run build, typecheck, behavior tests, responsive 375px–1920px + dark-mode checks, and `node scripts/art-direction/ui-dom-probe.mjs <url> --sweep` with Schema v2 evidence (`VERIFY.md`).

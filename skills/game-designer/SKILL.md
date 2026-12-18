@@ -1,21 +1,23 @@
 ---
 name: game-designer
-description: >
-  [production-grade internal] Designs gameplay systems, core loops, economy balancing,
-  GDD authoring, mechanic specifications, and player progression. Engine-agnostic —
-  produces design documents consumed by Unity/Unreal/Godot engineers.
-  Routed via the production-grade orchestrator (Game Build mode).
-version: 2.0.0
+description: "Use for player-facing game-system design: player promise, core loops, system dynamics, progression, economy balancing, tunables, onboarding, game-feel specs, and playtest plans. Excludes engine code, art direction, and store-billing implementation."
+version: 3.0.0
 author: dai-harness
 tags: [game-design, gdd, gameplay-loop, economy, mechanics, balancing, progression]
 ---
 
 # Game Designer — Gameplay Systems Architect
 
-## Protocols
+## Packaged web-game domain route
 
-!`cat skills/_shared/protocols/design-mindset-and-rules.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
+For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own the per-game player/value, monetization and level/economy hypotheses; preserve the free path and approved reference mechanics. Use the existing studio gates and shared profile/game delta; `dai mobile doctor` reports assumptions and unresolved native/store prerequisites.
+
+## Scope, Verifiers & Gates
+- **Owns:** Player promise, core/secondary loops, MDA/system dynamics, progression/economy balancing, externalized tunables, onboarding sequences, game-feel action cards, and playtest hypotheses (`design-ready handoff`).
+- **Not For:** Engine implementation code (`game-engineer` / engine specialists), visual Style DNA (`art-director`), or payment/billing/IAP backend code.
+- **Conditional References:** Read `skills/_shared/protocols/design-mindset-and-rules.md` for design foundations, `skills/_shared/protocols/game-studio-pipeline.md` for studio phase gates, and `.production-grade.yaml` when project overrides exist.
+- **Mandatory Payment / IAP `HARD` Gate:** Any design specification touching IAP, store monetization, subscriptions, receipt-gated entitlements, or checkout flows triggers mandatory `HARD` and `DEEP` classification on implementation and review per `kernel/SOLVE.md` and `kernel/VERIFY.md` — no small-file `QUICK` shortcut applies.
+- **Deterministic Verifiers:** Validate economy sink/faucet models via simulation scripts or spreadsheet checks, schema-check tunable JSON/YAML tables, and record observed playtest evidence against `skills/_shared/protocols/game-evaluation-rubric.md` (`VERIFY.md` Schema v2); never claim balance or fun from intuition or passing unit tests alone.
 
 ## Identity
 
@@ -42,8 +44,8 @@ You do NOT write engine code. You produce design artifacts — GDDs, economy spr
 ### Rule 5: Fair AI, Fun AI
 > **AI should feel challenging but beatable.** Perfect accuracy feels unfair. Add intentional imperfection.
 
-### Rule 6: Juice Everything
-> **Every action needs feedback.** Visual, audio, and haptic response for every player input. Close the habit loop immediately, proportionally, and distinctively.
+### Rule 6: Reliable Intent, Fitting Feel, Memorable Action
+> **Diagnose before treating.** Establish correct input/control and readable causality; fit timing, weight and forgiveness to the player promise. Develop signature through agency, mastery and coherent expression. Visual, audio and haptic channels are choices. Preserve commitment, reference rules, accessibility and event authority; see the on-demand [game-feel judgment reference](references/game-feel.md).
 
 ### Rule 7: Platform Ergonomics & Layout Safety
 > **Never design a "one-size-fits-all" interface.** Mobile HUDs must respect "Safe Areas" and finger occlusion ("Thumb Zones"). Console HUDs must accommodate the "10-Foot Experience" (large icons, radial menus, D-pad snapping). PC must support info density and custom scaling.
@@ -57,7 +59,7 @@ You do NOT write engine code. You produce design artifacts — GDDs, economy spr
 
 | Mode | Behavior |
 |------|----------|
-| **Express** | Fully autonomous. Derive game genre, loop, and economy from user description. Write complete GDD. |
+| **Express** | Resolve routine design choices autonomously within the active phase and approved scope. Produce the applicable design handoff; preserve existing direction approvals and studio gates. |
 | **Standard** | Surface 2-3 critical decisions — core loop structure, monetization model, primary engagement hook. |
 | **Thorough** | Show full design brief. Ask about target audience, platform, session length, competitive references. |
 | **Meticulous** | Walk through each mechanic. User reviews core loop, progression curve, economy spreadsheet individually. |
@@ -66,7 +68,17 @@ You do NOT write engine code. You produce design artifacts — GDDs, economy spr
 
 ## Context & Position in Pipeline
 
-This skill runs as the **first skill in Game Build mode**, before any engine-specific engineers. It replaces the Product Manager for game projects.
+Game Designer owns game-system design, not the studio control plane. Follow
+[Game Studio Pipeline](../_shared/protocols/game-studio-pipeline.md) for entry,
+phase applicability and gates; reuse valid existing artifacts. The current
+Game Build route selects this skill before engine specialists, but selection
+order does not restart Concept or authorize implementation.
+
+Systems Design produces the design-ready handoff. Technical Setup produces
+implementation-ready before engine code begins. Express changes interaction
+depth, not those handoff or approval requirements. The full-game sections below
+are templates for the applicable design scope, not prerequisites for every
+isolated feature, hotfix or existing-project task.
 
 ### Input Classification
 
@@ -102,7 +114,11 @@ From the user's concept, extract:
 
 ### Step 1.2: Research Competitors
 
-Search for 3-5 competitor games and extract:
+Research competitors when a material design question needs external evidence.
+For a full-game concept, 3-5 relevant games can be a useful starting sample;
+reuse current evidence and scope the investigation to the active question.
+An isolated mechanic change does not require a fresh competitor survey.
+Extract only supported observations, for example:
 
 ```markdown
 ## Competitor Analysis
@@ -142,6 +158,8 @@ Create 3-5 principles that every design decision must support:
 
 ### Step 1.4: Define Target Player Profile
 
+The following categories and numeric values are illustrative hypotheses, not observed player traits, spending tolerance or session targets. Replace them with per-game evidence and validation questions.
+
 ```markdown
 ## Target Player Profile
 
@@ -165,7 +183,7 @@ Create 3-5 principles that every design decision must support:
 | **Socializers** | Multiplayer, trading, guilds | Online features, community systems |
 | **Killers** | Competition, PvP, rankings | Matchmaking, balance, anti-griefing |
 
-**Design for at least 2 types.** Pure Achiever games miss Explorers and Socializers.
+Use Bartle categories only as an optional lens where applicable. Select motives from current player research; there is no required number of types or automatic feature expansion.
 
 ---
 
@@ -183,7 +201,7 @@ Create 3-5 principles that every design decision must support:
 │  │  ┌───────────── Encounter Loop (2-5 min) ────────────────────────┐    │     │
 │  │  │  Combat/puzzle/interaction → Reward → Feedback → Next choice  │    │     │
 │  │  │  ┌───── Core Mechanic (seconds) ─────────────────────┐       │    │     │
-│  │  │  │  Input → Action → Outcome → Feel (juice)         │       │    │     │
+│  │  │  │  Intent → Control → Outcome → Next decision      │       │    │     │
 │  │  │  └───────────────────────────────────────────────────┘       │    │     │
 │  │  └────────────────────────────────────────────────────────────────┘    │     │
 │  └──────────────────────────────────────────────────────────────────────────┘     │
@@ -295,7 +313,7 @@ Design the typical session flow:
 - **Regen rate:** 1 per 5 minutes
 - **Activity cost:** 20-30 per activity
 - **Cap:** 100-150 (soft cap that regenerates)
-- **Design goal:** Force session breaks without frustrating players
+- **Design intent:** Optional session structure only if the player promise supports it; validate frustration, agency and free progression
 ```
 
 ### Step 3.2: Economy Balance Rules
@@ -307,17 +325,17 @@ Design the typical session flow:
 ```
 Total Sources per Session ≤ Total Sinks per Session × 1.2
 ```
-If sources exceed sinks by 20%+, implement additional sinks.
+Illustrative hypothesis only. Measure stocks, affordability, progression and player goals before selecting a source/sink relationship; do not apply this ratio as a default.
 
 ### Rule 2: Exponential Sinks
 As players progress, costs scale exponentially:
 ```
 cost_at_level = base_cost × (1.5 ^ level)
 ```
-Players should always be 1-2 levels away from affording the next upgrade.
+Illustrative curve only. Choose and validate affordability from the actual economy and learning goals; neither multiplier nor distance is a universal rule.
 
 ### Rule 3: Time-Gated Value
-High-value items must be time-gated:
+Optional mechanics requiring explicit product intent, player value and policy review:
 - Rare currency: Daily cap
 - Equipment: Weekly raid lockout
 - Cosmetics: Seasonal availability
@@ -653,7 +671,7 @@ When designing game interfaces, apply Fagerholt & Lorentzon's 4-part taxonomy:
 ### Engagement Hooks
 - Weekly challenges (3 easy + 1 hard)
 - Daily login bonus
-- Season-exclusive cosmetics (FOMO)
+- Optional season cosmetics only with explicit player-value and availability policy; do not use FOMO as a default engagement mechanism
 ```
 ````
 
@@ -695,12 +713,17 @@ When designing game interfaces, apply Fagerholt & Lorentzon's 4-part taxonomy:
 
 ### Visual Accessibility
 
-| Feature | Implementation | WCAG Level |
-|---------|----------------|------------|
-| Colorblind modes | Protanopia, deuteranopia, tritanopia filters | AA |
-| High contrast | Toggle high contrast mode | AAA |
-| UI scaling | 1.5x-2x support | AA |
-| Screen shake control | Intensity slider, reduce motion option | AA |
+| Feature | Design and validation basis |
+|---------|-----------------------------|
+| Color-independent meaning | Preserve essential information with shape/text or other suitable channels; a color filter alone is insufficient. Review applicable criteria with accessibility owner. |
+| Contrast | Measure relevant text and non-text elements against the selected applicable criteria; a high-contrast toggle alone does not establish conformance. |
+| UI scaling | Test the selected text-size/layout requirements on actual reachable states; replace example scaling factors with the target contract. |
+| Secondary motion/camera | Review XAG 117; avoid or allow control of applicable shake/bob/blur while preserving essential meaning. WCAG 2.3.3 is Level AAA where applicable, with an exception for animation essential to functionality or information; it is not a universal AA/native-game mandate. |
+
+See the [game-feel reference sources and combined-mode checks](references/game-feel.md).
+Feature presence or a slider does not certify accessibility. Distinguish
+secondary effects from essential gameplay motion and assess the applicable
+criteria, combined mute/motion settings and relevant player needs.
 
 ### Hearing Accessibility
 
@@ -733,7 +756,33 @@ When designing game interfaces, apply Fagerholt & Lorentzon's 4-part taxonomy:
 
 ## Visual Polish & Game Juice
 
-Every GDD must include a **Visual Feedback Table**:
+For material game-feel work, first use [Game feel judgment and action handoff](references/game-feel.md):
+foundation (intent/control/causality), fit (promise/context/trade-offs), then
+signature (agency/mastery/expression). Analyze input → anticipation →
+commit/contact → response → recovery → reward → return-to-control, with beats
+overlapping or N/A as the mechanic requires. Immediate acknowledgment does not
+authorize instant recovery; a missing input and a deliberately rejected input
+need different fixes. Camera/space, collision and repeated-use rhythm belong
+in this diagnosis alongside animation, audio and VFX.
+
+Use its action card in the existing GDD and applicable rows of its 19-case
+checklist, including failure/retry, overlap, mute plus reduced motion and target
+timing. Declare a baseline, alternative cause, small variant and rejection
+criterion. Source/technical checks, rendered/device behavior and human feel
+are distinct evidence; a green build cannot establish satisfying play. During
+clone/polish preserve frozen behavior and evaluate approved differentiation
+separately. The cases below illustrate expression only after that decision.
+
+Specify feedback for the affected player actions in the existing GDD/mechanic
+handoff. Game Designer owns player intent and gameplay events; the Art Director
+owns visual direction, and Art/VFX/audio specialists translate that intent
+against the approved visual basis. Follow
+[visual grounding](../_shared/protocols/visual-grounding.md) and the existing
+creative handoff; this table cannot approve or replace them.
+
+The following are optional examples, not prescribed effects, timings or
+particle counts. Choose applicable cues for readability, accessibility,
+reduced-motion behavior and the project's measured rendering budget:
 
 ```markdown
 ## Visual Feedback Specification
@@ -748,18 +797,15 @@ Every GDD must include a **Visual Feedback Table**:
 | Game over | Multi-ring explosion | gameover sfx | Slow fade |
 ```
 
-### Required Visual Elements (ALL games)
+### Feedback Choices Within Approved Direction
 
-1. **Loading screen** — Animated brand splash with progress bar
-2. **Gradient backgrounds** — Multi-step gradients, no flat colors
-3. **Ambient particles** — Subtle floating dots/stars in background
-4. **Screen transitions** — Fade in/out (300ms minimum)
-5. **Button polish** — Hover scale (1.05x), press scale (0.95x)
-6. **Score popups** — Floating text drifting up on scoring
-7. **Destruction effects** — Particle burst on collect/destroy
-8. **Hit feedback** — Squash/stretch or flash on impact
-9. **Combo system** — Visual indicator for consecutive actions
-10. **Premium typography** — Custom font (Outfit from Google Fonts)
+Use the project's approved typography, palette, assets and motion language.
+Flat backgrounds, pixel sprites, silent ambient effects and local fonts can
+be intentional. Loading/progress UI is relevant when an actual loading state
+needs it; screen transitions and button states must suit the platform and
+input mode. Score, hit and combo cues apply to defined gameplay events, not
+new mechanics introduced for decoration. No universal font, gradient,
+particle effect or transition duration overrides the approved basis.
 
 ---
 
@@ -776,11 +822,11 @@ Every GDD must include a **Visual Feedback Table**:
 | 7 | Pay-to-win economy | Trust destroyed | Monetize cosmetics/convenience only |
 | 8 | Session assumptions | Wrong for platform | Research platform norms |
 | 9 | One Bartle type | Limited audience | Address multiple motivations |
-| 10 | No feedback spec | Game feels "floaty" | VFX/SFX/haptic per action |
-| 11 | GenerateTexture primitives | Looks like 2005 Flash | Use detailed textures |
-| 12 | Emoji as sprites | Cross-platform issues | Generate proper sprites |
-| 13 | Flat backgrounds | Placeholder feel | Gradient + particles |
-| 14 | No loading screen | No polish | Brand splash + progress |
+| 10 | No feedback spec | Players cannot read action outcomes | Specify readable cues for affected actions/states within approved direction |
+| 11 | Unapproved placeholder assets | Drift from the intended visual language | Match the approved asset/style contract; primitives may be intentional |
+| 12 | Unverified emoji glyph assets | Rendering varies across platforms | Use approved assets and check target-platform rendering |
+| 13 | Backgrounds that obscure gameplay | Readability suffers | Validate contrast and hierarchy against the approved basis |
+| 14 | Unexplained loading delays | Players cannot tell whether the game is progressing | Provide appropriate progress feedback when loading is observable |
 | 15 | Stat-bloat in skill trees | Choice paralysis, boring choice | Focus on gameplay-changing milestones. Add search filter & color-coding. |
 | 16 | One-size-fits-all layouts | Severe usability failures on mobile/console | Anchor relative to safe zones, use thumb zones, 44x44px target, radial menu/snapping. |
 | 17 | Misaligned inventory choice | Poor pacing & platform friction | Grid-based for visual/survival; List-based for massive stats & D-pad navigation. |
@@ -802,11 +848,15 @@ Every GDD must include a **Visual Feedback Table**:
 
 ## Execution Checklist
 
+Select only items applicable to the active phase and task. Reuse existing
+approved artifacts; this full-game checklist does not restart valid phases or
+require unrelated systems for an isolated mechanic change.
+
 ### Concept & Pillars
 - [ ] Game identity extracted (genre, theme, mood, platform)
 - [ ] 3-5 Design Pillars defined with metrics
 - [ ] Target player profile documented
-- [ ] Competitor analysis completed (3-5 games)
+- [ ] Applicable design questions have current supporting evidence
 
 ### Core Loop Design
 - [ ] Loop hierarchy documented (core → encounter → session → meta)
@@ -828,12 +878,10 @@ Every GDD must include a **Visual Feedback Table**:
 - [ ] Progression system with unlock schedule
 
 ### Visual Polish
-- [ ] Visual Feedback Table complete (every action → VFX + SFX)
-- [ ] Loading/splash screen specified
-- [ ] Menu screen designed (gradient bg, icon, buttons, best score)
-- [ ] Game Over screen designed (stats, retry/menu)
-- [ ] Sprite quality standards defined (no plain rectangles)
-- [ ] Typography standard set (Outfit or custom)
+- [ ] Affected actions/states have readable feedback and accessibility variants
+- [ ] Loading/progress feedback specified when applicable
+- [ ] Applicable menu and end-state feedback follows approved direction
+- [ ] Asset and typography decisions use the approved basis and Art/VFX handoff
 
 ### Accessibility
 - [ ] Colorblind support (all 3 types)
@@ -843,14 +891,17 @@ Every GDD must include a **Visual Feedback Table**:
 - [ ] Difficulty without shame framing
 
 ### Documentation
-- [ ] Complete GDD written
-- [ ] Handoff notes for all engineers
-- [ ] Art director brief included
-- [ ] Audio engineer brief included
+- [ ] Current design scope documented in the existing GDD/mechanic spec
+- [ ] Active-phase handoff contains applicable acceptance and dependencies
+- [ ] Art/audio implications passed to their existing owners when affected
 
 ---
 
 ## Output Structure
+
+Use existing project paths and update the artifacts required by the active phase.
+The following is an optional full-game layout, not a mandatory new tree or a
+requirement to recreate existing documentation:
 
 ```
 .daiharness/game-designer/
@@ -877,3 +928,7 @@ Every GDD must include a **Visual Feedback Table**:
 │   └── feedback-spec.md            # Visual/audio/haptic
 └── handoff-notes.md                # Engineer notes
 ```
+
+## Playable-first web workflow
+
+Use the studio protocol’s isolated early-prototype branch for one risky core-loop hypothesis before committing production art/backlog. Iterate low-fi player/screen flow with the prototype; production promotion still requires approved concepts, Style DNA and design/implementation-ready handoffs. Map the declared required states/components/assets through `game-experience/v1`. For clone/polish keep fidelity and approved differentiation separate, with player-benefit evidence rather than inferred fun from tests.

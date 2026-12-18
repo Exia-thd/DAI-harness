@@ -87,9 +87,13 @@ export class ProcessPolicyEvaluator implements PolicyEvaluator {
   private readonly maxOutputBytes: number;
 
   constructor(options: ProcessPolicyEvaluatorOptions = {}) {
-    this.cwd = process.env.DAIHARNESS_WORKSPACE
-      ? resolve(process.env.DAIHARNESS_WORKSPACE)
-      : findWorkspaceRoot(options.cwd ?? process.cwd());
+    // A host that does not expand `${workspaceFolder}` passes the literal
+    // through; treat it as unset rather than resolving a path that is not there.
+    const configuredWorkspace = process.env.DAIHARNESS_WORKSPACE;
+    this.cwd =
+      configuredWorkspace && !/\$\{[^}]+\}/.test(configuredWorkspace)
+        ? resolve(configuredWorkspace)
+        : findWorkspaceRoot(options.cwd ?? process.cwd());
     this.scriptPath = options.scriptPath ?? defaultScriptPath(this.cwd);
     this.policyFile = resolve(
       options.policyFile ??

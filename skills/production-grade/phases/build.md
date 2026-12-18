@@ -22,7 +22,7 @@ Read `skills/parallel-dispatch/SKILL.md` and follow its instructions for Group A
 
 ```
 1. Generate Task Contracts for T3a, T3b, T3c (based on skip conditions)
-2. Create git worktrees via scripts/worktree-manager.sh
+2. Create git worktrees via scripts/runtime/worktree-manager.sh
 3. Dispatch workers (one Gemini CLI instance per worktree)
 4. Collect DELIVERY.json from each worker
 5. Validate via task-validator protocol
@@ -74,6 +74,7 @@ Context:
 - Read BRD user stories from: .daiharness/product-manager/BRD/
 - Read design specs from: .daiharness/ui-designer/ (if T1.5 ran)
 - Read design tokens from: docs/design/design-tokens.json (if T1.5 ran)
+- Apply `skills/unslop/LITE.md` (9 ordered passes: Spacing, Color, Icons, Copy, Type, Layout, Details, Visuals, Motion + Template Check) so shipped screens never retain vibecoded/AI slop.
 - Consume `PIPELINE_CONTEXT`, especially `visual_basis`, constraints/non-goals and owned risk signals.
 - Frontend implements the approved UI contract; it does not invent or rerun the visual direction gate.
 - Read .production-grade.yaml for framework and styling preferences.

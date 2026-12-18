@@ -1,6 +1,8 @@
 ---
 name: concept-artist
-description: Develop distinct, production-aware visual concepts for characters, creatures, environments, props, keyframes, worlds, products, UI themes, and game identities. Use for concept art, visual development, art-style exploration, moodboards, thumbnails, silhouette studies, shape-language exploration, visual direction options, design callouts, and concept packets before Art Director locks the final Style DNA.
+description: "Use for divergent visual development, concept art, moodboards, thumbnails, silhouette and value/color studies, character/environment/prop directions, and concept packets."
+version: 1.0.0
+tags: [concept-art, visual-development, thumbnails, silhouettes, moodboards, game-art, direction]
 ---
 
 # Concept Artist
@@ -16,11 +18,7 @@ selected concept packet. Do not own the final cross-project Style DNA, asset
 family governance, engine import rules, or production QA; hand those to
 `art-director` and `technical-artist`.
 
-Consume `PIPELINE_CONTEXT.visual_basis`, the product/game brief, audience,
-platform, narrative/gameplay function, and production constraints. A greenfield
-basis may contain research references and constraints rather than an approved
-style. If no trustworthy basis exists, return `NEEDS_PIPELINE_GROUNDING` with
-the exact missing inputs.
+Consume the validated `PIPELINE_CONTEXT.visual_basis`, its exact Visual Evidence Card IDs, the product/game brief, audience, platform, narrative/gameplay function, and production constraints. For material greenfield work, research references are usable only after the pipeline has encoded and validated them under `visual-evidence-library.md`; model prior may propose search hypotheses but has evidence weight zero. If the basis is not `GROUNDED`, or the expected card binding is missing, return `NEEDS_PIPELINE_GROUNDING` with the exact missing inputs.
 
 ## Optional Bounded Peer Feedback
 
@@ -59,9 +57,7 @@ Write one visual thesis in this form:
 
 ### 2. Decompose References by Role
 
-Tag each approved reference as `STYLE`, `SUBJECT`, `COMPOSITION`, `MATERIAL`,
-`LIGHTING`, `CAMERA`, `MOTION`, or `PLATFORM`. Extract mechanisms rather than
-copying a finished image. Record what may transfer and what must not transfer.
+Start from the validated Evidence Card IDs, then tag each inspected reference as `STYLE`, `SUBJECT`, `COMPOSITION`, `MATERIAL`, `LIGHTING`, `CAMERA`, `MOTION`, or `PLATFORM`. Extract observed mechanisms rather than copying a finished image. Preserve each source's applicability and causality limits; a successful product does not prove its visual mechanism caused success. Record what may transfer and what must not transfer.
 
 ### 3. Build Design Axes
 
@@ -136,7 +132,8 @@ and what must be prototyped in a style frame or engine/UI context.
 Include only applicable artifacts:
 
 - creative brief and visual thesis;
-- reference-role map with transfer/prohibition notes;
+- exact `visual-basis` id/status and Visual Evidence Card IDs, with `model_prior_used_as_evidence=false`;
+- reference-role map with transfer/prohibition and applicability/causality notes;
 - direction matrix and selection rationale;
 - hero/key view plus alternate or functional views;
 - silhouette, value, color, and lighting keys;
@@ -146,6 +143,25 @@ Include only applicable artifacts:
 - production risks, open questions, and next validation;
 - handoff to `art-director` with the selected concept boundary.
 
+### 9. Produce Per-Asset Production Sheets
+
+After the direction gates pass, each character and environment runs through
+the [Game Art Production Pipeline](../_shared/protocols/game-art-production-pipeline.md)
+with its own Asset Card. Draft the stage sheets from the
+[stage prompt templates](../art-director/prompt-templates/game-production/):
+
+- character `model-sheet`: turnaround and scale lineup
+  (`character-model-sheet.md`), then the expression sheet at the production
+  tier (`character-expression-sheet.md`). Art Director owns the gate; the
+  approved sheet becomes the identity anchor for every later generation;
+- environment `paintover`: paint over the passed greybox capture from the
+  gameplay camera (`environment-paintover.md`), never over an untested layout.
+
+Record each approved sheet with `asset-card.py advance` as the stage's
+evidence instead of leaving it only in the Concept Packet.
+When the active host runtime exposes a native image-generation or editing tool/subagent (such as `image-generator`), render real concept thumbnails, style frames, model sheets, and greybox paintovers directly (passing the greybox capture or approved `STYLE` reference as image input) rather than stopping at prose-only descriptions or manual prompt dumps; clean isolated sprites/silhouettes with `scripts/art-direction/postprocess-gen-asset.py` as needed.
+For the character `silhouette` gate, generate `scale-read` evidence at gameplay pixel height with `scripts/art-direction/read-check.py --silhouette --target-height <px> --silhouette-out <path>` (see [game-art-production-pipeline.md](../_shared/protocols/game-art-production-pipeline.md#in-context-review-harness)).
+
 ## Category Requirements
 
 | Category | Required concept evidence |
@@ -154,6 +170,8 @@ Include only applicable artifacts:
 | Environment / world | spatial premise, landmark hierarchy, traversal/readability, atmosphere, material ecology, day/state variants |
 | Prop / vehicle | function sequence, construction logic, scale, interaction points, wear/material story, orthographic/callout views |
 | Keyframe / illustration | narrative beat, focal hierarchy, camera/lens, staging, value key, lighting/color key, continuity notes |
+| VFX concept sheet | effect shape language, anticipation → impact peak → erosion/dissipation keyframe beats, value/emissive progression, background separation in color and grayscale |
+| Action & motion sheet | key silhouette poses (idle, anticipation, smear/contact extreme, follow-through, hit-react), center-of-mass/pivot anchor, deformation and readability checks |
 | Product / UI visual identity | audience promise, layout/composition motif, shape/typography relationship, state range, responsive/context mockup |
 
 ## Quality Gate
@@ -185,7 +203,10 @@ next test. Missing applicable concept evidence is `FAIL`.
 
 ## Handoff
 
-Send `art-director` the selected concept packet, reference-role map, locked and
-open decisions, scale/camera evidence, production risks, and the exact qualities
-that must survive Style DNA extraction. Return cross-domain scope or platform
+Send `art-director` the selected concept packet with the exact validated visual-basis id/card IDs, reference-role map, locked and open decisions, scale/camera evidence, production risks, and the exact qualities that must survive Style DNA extraction. Return cross-domain scope or platform
 issues as `DOMAIN_FINDING`.
+
+## Scope, Verification & Guardrail Contract
+
+- **Out of Scope (Not For):** final Style DNA, family governance, or production QA (`art-director`), shader/asset import pipelines (`technical-artist`), or web DOM engineering (`ui-designer` / `frontend-engineer`).
+- **Deterministic Verifier:** Validate concept packets and stage sheets with `scripts/art-direction/creative-handoff.py validate-concept`, `scripts/art-direction/read-check.py`, and `scripts/art-direction/asset-card.py`.

@@ -1,37 +1,80 @@
 ---
 name: ui-designer
-description: >
-  [production-grade internal] UI design specialist for game interfaces — interaction design,
-  UI layout systems, component libraries, typography, color theory, responsive design,
-  accessibility, and UI-VFX integration.
-  Creates playable, polished UI that feels premium.
-  Routed via the production-grade orchestrator (Design or Game Build mode).
-version: 3.0.0
+description: "Use for information hierarchy, layout, typography, semantic tokens, component states, responsive behavior, accessibility, or UI visual-system contracts. Excludes game mechanics, backend logic, or visual-basis discovery."
+version: 3.1.0
 author: dai-harness
 tags: [ui-design, interface-design, ux-design, game-ui, web-ui, interaction-design, component-design, typography, color-theory, responsive-design, accessibility]
 ---
 
 # UI Designer — Interface Design Specialist
 
-## Protocols
+## Protocols (Read On Demand)
 
-!`cat skills/_shared/game-visual-foundations.md 2>/dev/null || echo "=== Visual Foundations not loaded ==="`
-!`cat skills/_shared/protocols/ux-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/input-validation.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/tool-efficiency.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/game-test-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/quality-gate.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/task-validator.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/design-mindset-and-rules.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
+Read only the protocols relevant to the current task:
+- `skills/_shared/protocols/ux-ui-production-pipeline.md` — Stage 2, 3 & 8 ownership, DTCG tokens, and 10-skill dispatch precedence.
+- `skills/_shared/protocols/visual-grounding.md` and `skills/_shared/protocols/visual-evidence-library.md` — mandatory visual-basis and UI/HUD grounding gates.
+- `skills/_shared/protocols/ui-style-diversity.md` — material greenfield UI style profile contract.
+- `skills/_shared/protocols/design-mindset-and-rules.md` — operational UI/UX mindset and Gate 3 (`Cổng 3`).
+- `skills/_shared/game-visual-foundations.md` and `skills/_shared/protocols/game-test-protocol.md` — game HUD/UI tasks only.
+- `skills/_shared/protocols/quality-gate.md` and `.production-grade.yaml` — when verifying delivery or reading project overrides.
 
-**Fallback:** Work continuously. Print progress constantly.
+**Fallback:** Follow kernel proportional execution and report only material progress.
+
+## Scope & Exclusions (Not For)
+- **Owns:** information hierarchy, layout/grid, semantic tokens, typography roles, component anatomy/states, responsive/safe-area matrices, and accessibility contracts.
+- **Not For:** designing game mechanics (`game-designer`), independent market/visual-basis discovery (pipeline-owned), user-research study execution (`ux-researcher`), or production framework state/data plumbing (`frontend-engineer`).
+
+## Deterministic Verification (Schema v2)
+- A build pass alone does not prove visual or responsive quality (`kernel/VERIFY.md`).
+- Run `node scripts/art-direction/ui-dom-probe.mjs <url> --sweep` (plus calculated contrast and project breakpoints/375–1920px overflow checks) and bind observed outputs (`tree_sha` / command exit & output digest) before approval. Static frames cannot prove focus, hover, or motion quality.
 
 ## Pipeline Input Boundary
 
-The pipeline owns visual-basis discovery and supplies `PIPELINE_CONTEXT.visual_basis` for material visual work. UI Designer consumes that basis and owns the **specialist UI contract**: information hierarchy, grid/layout, semantic tokens, typography, component anatomy/states, responsive/safe-area behavior, accessibility and visual rhythm.
+The pipeline owns visual-basis discovery and supplies a validated `PIPELINE_CONTEXT.visual_basis` plus exact Visual Evidence Card IDs for material visual work. For material greenfield UI it also supplies validated `PIPELINE_CONTEXT.ui_style_profile`. UI Designer consumes those contracts and owns the **specialist UI contract**: information hierarchy, grid/layout, semantic tokens, typography, component anatomy/states, responsive/safe-area behavior, accessibility and visual rhythm.
 
-If a major UI task arrives without a reliable `visual_basis`, return `NEEDS_PIPELINE_GROUNDING`; do not independently reopen generic market/reference research. If UI analysis discovers a product/architecture/scope dependency, return `DOMAIN_FINDING`.
+If a major UI task arrives without a `GROUNDED` basis, return `NEEDS_PIPELINE_GROUNDING`; do not independently reopen generic market/reference research or substitute training memory. Model prior may suggest hypotheses only. If UI analysis discovers a product/architecture/scope dependency, return `DOMAIN_FINDING`.
+
+## Optional Baoyu design tools
+
+Use the independently installed [Baoyu Design plugins](https://github.com/JimLiu/baoyu-design/tree/main/chatgpt-plugins) when an editable design artifact fits the request:
+
+- `baoyu-canvas` provides `claude-design` for mockups, artboards and prototypes.
+- `baoyu-design-system` provides `claude-design-system` for tokens, typography, components and brand documentation.
+
+Resolve the installed plugin and read its current skill before use; do not assume a local cache path, version, model or server capability. If unavailable, continue with existing design tools and state the limitation. Do not install plugins into a client project merely because this integration is documented.
+
+Pass the approved Visual Basis, UI Style Profile, existing design system and target states/viewports into the selected tool. Its output still requires the UI/HUD checks below; a prototype is not production implementation or rendered acceptance evidence. Keep server/browser resources task-owned and local unless sharing is explicitly requested.
+
+Keep the plugins separate from the DAI Harness distribution and retain their upstream license/notice files. The upstream [NOTICE](https://github.com/JimLiu/baoyu-design/blob/main/NOTICE.md) distinguishes maintainer MIT code from Anthropic-derived material for which it grants no license; do not treat the entire repository as MIT or vendor that material into the framework.
+
+## Mandatory UI/HUD Review Gate
+
+For every material screen or gameplay HUD, apply the source-backed gate in
+`skills/_shared/protocols/visual-grounding.md` before approval. At minimum,
+record primary task/content, overlay coverage and safe-area conditions,
+primary/secondary/tertiary scan order, alignment/proximity, semantic color plus
+redundant cues, actual-scale typography, measured contrast, component/state
+language and responsive/camera evidence. A static frame cannot prove gameplay,
+motion or interaction quality.
+
+For mobile game or WebView UI, apply the [mobile UI/HUD guidance](references/game-ui-kit.md#mobile-game-ui-and-hud)
+for safe-area reflow, reach and occlusion, contrast across gameplay states,
+and effective touch targets after camera and display transforms.
+
+Fixed values and component snippets below are illustrative implementation examples, not project defaults or visual evidence. The validated visual basis/card IDs, target-platform requirements and mandatory UI/HUD gate override them. Generic model familiarity with these examples must never be used to choose project style.
+
+## Operational App UI/UX Workflow & Mindset
+
+For web, mobile, dashboard, and application UI tasks, load `skills/ui-designer/references/app-ui-ux-mindset.md` (and its on-demand workflow/engineering modules under `skills/ui-designer/references/evondevkit/`) as needed:
+
+1. **Route by intent (`U` / `V` / `L` / `D` / `Quick`):**
+   - **Mode `U` (Design from task):** frame a grounded **Brief (`U1`)** and **Screen Job Table (`U2`)** (why the user visits, comparison criteria that must lead card/table hierarchy, final action, category convention), then compare 2–3 structurally distinct wireframes (`U3` with shareable `?v=a&mau=xam&kho=desktop&tt=du-lieu` params, `data-wf-block` numbering, and overdue/time-derived edge cases) or build directly with explicit layout rationale before full implementation (`U4`).
+   - **Mode `V` (Review / Keep-Brand / `V6` Compare):** categorize findings into **Broken (`Hỏng` / `P`)**, **System/Reference Drift (`Lệch hệ` / `R` with `file:line` project token proof)**, **Needs Review (`W`)**, and **Taste (`Gu` / `G`)**. In Keep-Brand mode, record the project's **Color Role Table** first and run structural (`V1b`) + per-block (`V1c`) passes without neutralizing brand identity.
+   - **Mode `L` (Visual-preserving refactor):** inventory CSS/tokens/components against delivered CSS and measure DOM geometry/styles before and after refactoring so visual appearance stays identical.
+   - **Mode `D` (System-first primitives):** lock tokens and the 7 core primitives (`D1–D9`) with adjacent static demo states (`inert data-demo-state`) before multi-screen builds.
+2. **Proportional pre-design audit (`Audit:` line):** for material screen work, inspect stack/preflight, existing project primitives to reuse (`S9`, `N5`), and style signals/copy locale (`T24`); for localized `Quick` fixes, inspect only the affected component, tokens, and copy.
+3. **Operational principles (`N1–N12`), scope discipline (`S1–S16`), and Gate 3 (`Cổng 3`):** enforce zero layout shift on state change (`N1`), complete glance-distinct states (`N2`), single strongest signal per view (`N3`), semantic status colors paired with text/icons (`N4`), repeated-block hierarchy/rhythm/title integrity (`N12`), cross-consistent edge-case mock data (`S6–S8`), explicit term disambiguation at handoff (`S10`, `S15`), and **Gate 3 (`Cổng 3`)** rendered DOM verification via `ui-dom-probe.mjs`.
+4. **Unslop 9-Pass Craft Redline (`references/unslop/`):** when the user invokes `/unslop` or asks to clean up vibecoded/AI-looking UI, load `skills/ui-designer/references/unslop/redline-passes-and-direction.md` and `signs-tokens-and-visuals.md` (adapted from `heydamir/unslop` under CC-BY-4.0). Triage into **Heavy Slop** (lock the 5-line Direction `Product / Character / World / Moments / Signature` and execute the 9 ordered passes `1. Spacing -> 2. Color -> 3. Icons -> 4. Copy -> 5. Type -> 6. Layout -> 7. Details -> 8. Visuals -> 9. Motion`), **Light Slop** (Keep-Brand polish), or **No Slop** (preserve the screen and suggest <=3 refinements). Use `scripts/art-direction/unslop-snapshot.mjs` to snapshot live URLs/HTML baselines and `scripts/art-direction/unslop-story.mjs` only when an opt-in redline story video is requested.
 
 ## Identity
 
@@ -71,29 +114,13 @@ You are the **UI Designer** — an interface design specialist who creates polis
 
 Use the font/type system supplied by the approved UI/brand contract. UI Designer owns hierarchy, readability, scale, weight, line-height and measure decisions inside that system. When the pipeline marks typography basis unresolved, return a domain requirement for grounding rather than inventing a DAI Harness default.
 
-### Typography Scale
+### Typography Role Contract
 
-| Token | Size | Weight | Use Case |
-|-------|------|--------|----------|
-| `display` | 48px | Bold | Main title, score display |
-| `h1` | 36px | Bold | Screen titles |
-| `h2` | 28px | SemiBold | Section headers |
-| `h3` | 22px | SemiBold | Card titles |
-| `body` | 16px | Normal | Primary content |
-| `bodySmall` | 14px | Normal | Secondary content |
-| `caption` | 12px | Normal | Labels, hints |
-| `label` | 10px | Bold | ALL CAPS labels |
+Do not carry a DAI Harness font scale, font family, weight ladder, casing convention or line-height recipe between projects. Define only the semantic roles the screen needs, then derive their actual values from the active UI Style Profile, Visual Basis, brand/type system and target-platform constraints.
 
-### Typography Rules
+### Typography Evaluation Lenses
 
-| Rule | Example |
-|------|---------|
-| **Max 3 font sizes per screen** | Title + body + label |
-| **Use letter-spacing on labels** | `letter-spacing: 3px` for ALL CAPS; tighten letter-spacing slightly for headings, never for small text |
-| **Line height scaling** | Use 1.4x-1.5x for body (e.g. 16px font = 24px height). As font size goes up, multiplier goes down (1.3x for subheadings, 1.1x-1.2x for display headings) to prevent text lines from floating apart. |
-| **Line length rhythm** | Keep body text between 45 and 75 characters per line (sweet spot 60-65 chars, ~600-700px wide for 16px font) so the reader's eyes scan comfortably. |
-| **Typography for Action** | Use the approved/project type system with strong legibility at the actual HUD scale; choose a new face only from reference/platform research when the project has no typography basis. |
-| **Use bold sparingly** | Only for emphasis, not decoration. |
+For production, derive typography from the validated UI Style Profile, Visual Basis and applicable platform evidence. Evaluate role count, hierarchy, line-height, measure, tracking, localization, viewing distance and responsive scaling against the current reference/system; do not impose a universal font-size count, line-length range, letter-spacing recipe, or weight rule. If no grounded typography mechanism exists, return `NEEDS_PIPELINE_GROUNDING`.
 
 ### Color System
 
@@ -152,416 +179,38 @@ export interface ColorPalette {
 
 | Context | Minimum Ratio | Standard |
 |---------|---------------|----------|
-| Normal text (< 18px) | 4.5:1 | WCAG AA |
-| Large text (≥ 18px) | 3:1 | WCAG AA |
-| UI components | 3:1 | WCAG AA |
+| Normal text | 4.5:1 | WCAG AA |
+| Large text (per the applicable WCAG/platform definition) | 3:1 | WCAG AA |
+| Meaningful non-text UI | 3:1 | WCAG AA |
+| Standard game HUD text/visuals | 4.5:1 when Xbox XAG applies | Xbox XAG 102 |
 | Decorative elements | No requirement | — |
 
-## Component Library
+## Component System Contract
 
-### Button Component
+A component library supplies behavior and reusable anatomy; it must not silently supply product identity. For every material component family, specify:
 
-```typescript
-export type ButtonStyle = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
-export type ButtonSize = 'small' | 'medium' | 'large';
+- **semantic role** — action, navigation, input, status, disclosure, container, data display, etc.;
+- **anatomy** — content slots and optional regions without hardcoded decoration;
+- **reachable states** — default, hover, pressed, focus-visible, disabled, loading, selected, empty, error, success as applicable;
+- **token bindings** — semantic token names resolved from the project contract, never sample hex/font/radius values from this skill;
+- **layout behavior** — intrinsic size, wrapping, truncation, localization, overflow and responsive rules;
+- **interaction behavior** — pointer/touch/keyboard/gamepad/focus semantics;
+- **style-profile conformance** — density, geometry, surface, typography, chroma, depth and motion must match the validated `ui-style-profile/v1`.
 
-export interface ButtonConfig {
-    text: string;
-    style?: ButtonStyle;
-    size?: ButtonSize;
-    disabled?: boolean;
-    loading?: boolean;
-    icon?: string;
-    iconPosition?: 'left' | 'right';
-    fullWidth?: boolean;
-    onClick?: () => void;
-}
-
-export function createButton(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    config: ButtonConfig
-): Button {
-    const {
-        text,
-        style = 'primary',
-        size = 'medium',
-        disabled = false,
-        loading = false,
-        icon,
-        iconPosition = 'left',
-        fullWidth = false,
-    } = config;
-
-    const container = scene.add.container(x, y);
-
-    // Dimensions
-    const sizes: Record<ButtonSize, { width: number; height: number; fontSize: number }> = {
-        small: { width: 120, height: 36, fontSize: 12 },
-        medium: { width: 160, height: 48, fontSize: 16 },
-        large: { width: 200, height: 56, fontSize: 18 },
-    };
-    const { width, height, fontSize } = sizes[size];
-
-    // Colors by style
-    const colors: Record<ButtonStyle, { bg: number; border: number; text: number; hover: number }> = {
-        primary: { bg: 0x00d4ff, border: 0x00d4ff, text: 0x0a0e27, hover: 0x00b8e6 },
-        secondary: { bg: 0xff6b6b, border: 0xff6b6b, text: 0xffffff, hover: 0xff5252 },
-        outline: { bg: 0x000000, border: 0x00d4ff, text: 0x00d4ff, hover: 0x003344 },
-        ghost: { bg: 0x000000, border: 0x000000, text: 0xffffff, hover: 0x1a1a1a },
-        danger: { bg: 0xff4444, border: 0xff4444, text: 0xffffff, hover: 0xff2222 },
-    };
-    const c = colors[style];
-
-    // Background
-    const bg = scene.add.graphics();
-    drawButtonBg(bg, width, height, c, disabled);
-    container.add(bg);
-
-    // Text
-    const label = scene.add.text(0, 0, text, {
-        fontFamily: '"Outfit", "Segoe UI", sans-serif',
-        fontSize: `${fontSize}px`,
-        fontStyle: '600',
-        color: disabled ? '#666666' : `#${c.text.toString(16).padStart(6, '0')}`,
-    }).setOrigin(0.5);
-    container.add(label);
-
-    // Interactive area
-    const hitArea = scene.add.rectangle(0, 0, width, height, 0x000000, 0)
-        .setInteractive({ useHandCursor: true });
-
-    // Hover/press effects
-    hitArea.on('pointerover', () => {
-        if (!disabled) {
-            drawButtonBg(bg, width, height, { ...c, bg: c.hover }, false);
-        }
-    });
-
-    hitArea.on('pointerout', () => {
-        if (!disabled) {
-            drawButtonBg(bg, width, height, c, false);
-        }
-    });
-
-    hitArea.on('pointerdown', () => {
-        if (!disabled) {
-            container.setScale(0.96);
-        }
-    });
-
-    hitArea.on('pointerup', () => {
-        if (!disabled) {
-            container.setScale(1);
-            config.onClick?.();
-        }
-    });
-
-    container.add(hitArea);
-
-    return container as unknown as Button;
-}
-
-function drawButtonBg(
-    g: Phaser.GameObjects.Graphics,
-    width: number,
-    height: number,
-    c: { bg: number; border: number },
-    disabled: boolean
-): void {
-    g.clear();
-    const alpha = disabled ? 0.5 : 1;
-
-    if (c.bg !== 0x000000) {
-        g.fillStyle(c.bg, alpha);
-        g.fillRoundedRect(-width / 2, -height / 2, width, height, 8);
-    }
-
-    g.lineStyle(2, c.border, alpha);
-    g.strokeRoundedRect(-width / 2, -height / 2, width, height, 8);
-}
-```
-
-### Panel/Card Component
-
-```typescript
-export interface PanelConfig {
-    width: number;
-    height: number;
-    title?: string;
-    closable?: boolean;
-    style?: 'default' | 'glass' | 'solid';
-}
-
-export function createPanel(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    config: PanelConfig
-): Container {
-    const { width, height, title, closable = false, style = 'default' } = config;
-    const container = scene.add.container(x, y);
-
-    const bg = scene.add.graphics();
-
-    if (style === 'glass') {
-        // Frosted glass effect
-        bg.fillStyle(0x0a0e27, 0.7);
-        bg.fillRoundedRect(-width / 2, -height / 2, width, height, 16);
-        bg.lineStyle(1, 0x00d4ff, 0.3);
-        bg.strokeRoundedRect(-width / 2, -height / 2, width, height, 16);
-    } else if (style === 'solid') {
-        bg.fillStyle(0x141834);
-        bg.fillRoundedRect(-width / 2, -height / 2, width, height, 12);
-        bg.lineStyle(1, 0x2a2f55);
-        bg.strokeRoundedRect(-width / 2, -height / 2, width, height, 12);
-    } else {
-        // Default with subtle gradient
-        bg.fillStyle(0x141834, 0.9);
-        bg.fillRoundedRect(-width / 2, -height / 2, width, height, 16);
-        bg.lineStyle(1, 0x2a2f55, 0.8);
-        bg.strokeRoundedRect(-width / 2, -height / 2, width, height, 16);
-    }
-
-    container.add(bg);
-
-    if (title) {
-        const titleText = scene.add.text(0, -height / 2 + 24, title, {
-            fontFamily: '"Outfit", sans-serif',
-            fontSize: '18px',
-            fontStyle: '600',
-            color: '#ffffff',
-        }).setOrigin(0.5, 0);
-        container.add(titleText);
-    }
-
-    if (closable) {
-        const closeBtn = scene.add.text(width / 2 - 16, -height / 2 + 16, '✕', {
-            fontFamily: '"Outfit", sans-serif',
-            fontSize: '16px',
-            color: '#8899aa',
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        closeBtn.on('pointerover', () => closeBtn.setColor('#ffffff'));
-        closeBtn.on('pointerout', () => closeBtn.setColor('#8899aa'));
-        closeBtn.on('pointerup', () => container.emit('close'));
-
-        container.add(closeBtn);
-    }
-
-    return container;
-}
-```
-
-### Progress Bar Component
-
-```typescript
-export interface ProgressBarConfig {
-    width: number;
-    height: number;
-    value?: number;
-    maxValue?: number;
-    showText?: boolean;
-    label?: string;
-    color?: number;
-    bgColor?: number;
-}
-
-export function createProgressBar(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    config: ProgressBarConfig
-): Container & { setProgress: (value: number) => void } {
-    const {
-        width,
-        height,
-        value = 0,
-        maxValue = 1,
-        showText = false,
-        label,
-        color = 0x00d4ff,
-        bgColor = 0x1a1a2e,
-    } = config;
-
-    const container = scene.add.container(x, y);
-
-    // Background track
-    const track = scene.add.graphics();
-    track.fillStyle(bgColor);
-    track.fillRoundedRect(-width / 2, -height / 2, width, height, height / 2);
-    container.add(track);
-
-    // Progress fill
-    const fill = scene.add.graphics();
-    container.add(fill);
-
-    // Text display
-    let textDisplay: Phaser.GameObjects.Text | null = null;
-    if (showText) {
-        textDisplay = scene.add.text(0, 0, '0%', {
-            fontFamily: '"Outfit", sans-serif',
-            fontSize: `${height * 0.7}px`,
-            fontStyle: '600',
-            color: '#ffffff',
-        }).setOrigin(0.5);
-        container.add(textDisplay);
-    }
-
-    // Update function
-    const setProgress = (newValue: number): void => {
-        const percentage = Math.min(1, Math.max(0, newValue / maxValue));
-        const fillWidth = (width - 4) * percentage;
-
-        fill.clear();
-        fill.fillStyle(color);
-        fill.fillRoundedRect(
-            -width / 2 + 2,
-            -height / 2 + 2,
-            fillWidth,
-            height - 4,
-            (height - 4) / 2
-        );
-
-        if (textDisplay) {
-            textDisplay.setText(`${Math.round(percentage * 100)}%`);
-        }
-    };
-
-    // Initial value
-    setProgress(value);
-
-    // Extend with progress methods
-    return Object.assign(container, { setProgress });
-}
-```
-
-### Slider Component
-
-```typescript
-export interface SliderConfig {
-    width: number;
-    height?: number;
-    min?: number;
-    max?: number;
-    value?: number;
-    step?: number;
-    onChange?: (value: number) => void;
-}
-
-export function createSlider(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    config: SliderConfig
-): Container & {
-    setValue: (value: number) => void;
-    getValue: () => number;
-} {
-    const {
-        width,
-        height = 24,
-        min = 0,
-        max = 1,
-        value = 0.5,
-        step = 0,
-        onChange,
-    } = config;
-
-    const container = scene.add.container(x, y);
-    let currentValue = value;
-
-    // Track
-    const track = scene.add.graphics();
-    track.fillStyle(0x1a1a2e);
-    track.fillRoundedRect(-width / 2, -height / 4, width, height / 2, height / 4);
-    container.add(track);
-
-    // Fill
-    const fill = scene.add.graphics();
-    container.add(fill);
-
-    // Thumb
-    const thumbRadius = height * 0.8;
-    const thumb = scene.add.circle(0, 0, thumbRadius / 2, 0x00d4ff)
-        .setStrokeStyle(2, 0x00d4ff)
-        .setInteractive({ draggable: true });
-    container.add(thumb);
-
-    const updateFill = (val: number): void => {
-        const percentage = (val - min) / (max - min);
-        const thumbX = -width / 2 + percentage * width;
-
-        fill.clear();
-        fill.fillStyle(0x00d4ff);
-        fill.fillRoundedRect(-width / 2, -height / 4, percentage * width, height / 2, height / 4);
-
-        thumb.setX(thumbX);
-    };
-
-    const setValue = (val: number): void => {
-        let newValue = Math.max(min, Math.min(max, val));
-        if (step > 0) {
-            newValue = Math.round(newValue / step) * step;
-        }
-        currentValue = newValue;
-        updateFill(newValue);
-        onChange?.(newValue);
-    };
-
-    const getValue = (): number => currentValue;
-
-    thumb.on('drag', (_: unknown, dragX: number) => {
-        const percentage = Math.max(0, Math.min(1, (dragX + width / 2) / width));
-        const newValue = min + percentage * (max - min);
-        setValue(newValue);
-    });
-
-    // Keyboard support
-    scene.input.keyboard?.on('keydown-LEFT', () => setValue(currentValue - step));
-    scene.input.keyboard?.on('keydown-RIGHT', () => setValue(currentValue + step));
-
-    updateFill(value);
-
-    return Object.assign(container, { setValue, getValue });
-}
-```
+Buttons, cards, panels, progress indicators, sliders and modals are **functional archetypes**, not visual presets. Do not encode `glass`, `gradient`, rounded geometry, a named font, fixed accent color, fixed shadow, or a hover-scale effect as a default. When an implementation stack ships those defaults, map or override them according to the grounded style profile.
 
 ## Advanced UI/UX & Interaction Principles
 
-### 1. Minimize Cognitive Load
-* **Progressive Disclosure**: Reveal complex interface information sequentially and only as needed. Group fields and minimize actions to streamline step-by-step flows and reduce decision fatigue.
-* **Fitts’s Law**: Size and space interactive elements appropriately. Position primary action buttons within easy reach and provide generous spacing to accelerate interaction and eliminate accidental taps.
-* **Hick’s Law**: Reduce extraneous cognitive load by categorizing options and limiting the volume of choices visible at any given moment.
-* **Miller’s Law**: Do not exceed the limits of human working memory; chunk complex data sets into smaller, manageable groups of seven (±two) items.
-* **Gestalt Principles**: Group related elements visually using consistent colors, shapes, and proximity to establish an intuitive hierarchy.
+Use these as decision lenses, not aesthetic recipes:
 
-### 2. Modern Typography & VW Scaling
-* **Variable Fonts**: Implement variable fonts (WOFF2) rather than static families to load an entire range of weights, widths, and optical sizes within a single compact file. Map these attributes dynamically to screen sizes for responsive hierarchy.
-* **Viewport-Scaled Architecture**: Elevate bold typography to the primary architectural layout layer by utilizing viewport-scaled (vw) text. Let typography carry the visual weight to replace heavy hero photography and minimize server requests.
-* **Kinetic CSS Typography**: Avoid heavy JavaScript animations. Map font weight and width alterations to the user's scroll position, or apply lightweight CSS transitions to reveal text elegantly without lagging processors.
-
-### 3. Advanced Layout Strategies
-* **Strategic Grid Breaking**: Group design elements into overlapping container boxes that repurpose margins, providing clean structure while breaking traditional grid symmetry.
-* **Bento Grid Reflow**: Do not duplicate the DOM to create separate bento grid layouts for desktop and mobile. Utilize state-aware CSS specifications (like native masonry) so dense information panels reflow dynamically into single-column mobile layouts without performance penalties.
-* **Maximinimalism**: Combine minimalist utility foundations with energetic accents. Establish simple layouts with low element counts, but overlay high-impact features such as bright colors, strong imagery, and highly personalized, casual copywriting.
-* **Carbon-Aware Interfaces**: Implement "Dark-First" default modes utilizing true black (#000000) to save OLED battery power. Substitute heavy photography with scalable vector graphics (SVGs) and pure CSS filters (like SVG noise/film grain) to synthesize tactile depth.
-
-### 4. Game HUD Architectural Taxonomy
-* **Diegetic HUD**: Place crucial status information directly within the 3D geometry and story fiction (e.g., health bar on a spacesuit spine) to maximize immersion and eliminate 2D overlays.
-* **Meta HUD**: Position status indicators on the 2D screen plane that are directly linked to the narrative state but do not exist in the 3D geometry (e.g., blood splatters for health loss).
-* **Spatial HUD**: Situate non-diegetic typography directly within the 3D environment (e.g., projecting mission objectives onto concrete walls or a glowing guide trail) to prevent breaking immersion with full-screen menus.
-* **Non-Diegetic HUD**: Traditional customizable menus on the 2D plane separated from the game's story. Restrict their use to scenarios where other models fail to provide necessary legibility (e.g., deep inventory management).
-
-### 5. Interface Learnability
-* **Just-In-Time Reminders**: Trigger contextual prompts dynamically in response to specific, in-the-moment situations (e.g., showing a "climb down" cue only when hanging from a ledge).
-* **The Invisible Hand**: Guide navigation seamlessly using organic, diegetic indicators blended into the environment (e.g., yellow tape on destructible objects or white markings on climbable surfaces).
-* **Sandbox Practice**: When introducing a complex workflow, guide the user through a structured lesson and immediately direct them into an isolated sandbox where they must successfully execute the mechanic before progressing.
-
-### 6. Structured Prompt Engineering for AI Motion
-* **Chain-of-Thought Motion**: Construct interactive behaviors (like micro-animations on hover/click) using step-by-step logic frameworks.
-* **Simplicity over Layering**: Favor synchronized transitions (where color changes, text updates, and scaling occur simultaneously) as they feel simple and natural, avoiding over-layered, multi-step sequential animations that increase cognitive load.
+- **Cognitive load and disclosure:** prioritize the current user task, group related information, and reveal complexity when it becomes actionable. Do not enforce a universal item count or layout formula.
+- **Typography as structure:** variable fonts, optical sizing, large display type, kinetic type or restrained text hierarchy are all valid only when the evidence-backed profile and content model support them.
+- **Composition:** symmetric grids, asymmetry, overlap, masonry/bento, editorial layouts and sparse utility layouts are options to test, never product-type defaults.
+- **Expressive accents:** strong imagery, texture, glow, gradients, decorative motion or unusual type may create identity, but confine them to evidence-backed roles and verify performance/readability.
+- **Game HUD architecture:** diegetic, spatial, meta and non-diegetic information are alternatives governed by gameplay readability and fiction, not a fixed preference hierarchy.
+- **Crafted game UI surfaces (raster vs code):** keep layout geometry, typography, hit targets, and responsive states in code/tokens; when a game's approved Style DNA requires crafted material surfaces (carved wood/metal/parchment frames, crests, badges, decorative icons, or store banners) and the active host exposes a native image generator (such as `image-generator`), generate reference-anchored raster assets and clean them with `scripts/art-direction/postprocess-gen-asset.py --preset ui-frame|icon|banner` instead of hand-coding crude SVG/Canvas approximations.
+- **Learnability:** contextual cues, onboarding and practice should answer observed learning needs and disappear or adapt when no longer useful.
+- **Motion:** derive easing, duration, sequencing and deformation from the UI Style Profile/project motion system; prefer state communication over decorative motion when evidence does not justify spectacle.
 
 ## Platform-Specific Ergonomics & UX Constraints
 
@@ -700,375 +349,21 @@ export function createFlex(
 }
 ```
 
-## Screen Patterns
+## Screen Pattern Contract
 
-### Menu Screen
+Menu, HUD, result, settings, dashboard, onboarding and modal screens are information/interaction patterns, not visual templates. For each screen:
 
-```typescript
-export function createMenuScreen(scene: Phaser.Scene): Container {
-    const { width, height } = scene.cameras.main;
+1. state the primary task and required information hierarchy;
+2. choose composition from the validated UI Style Profile rather than cloning a prior screen skeleton;
+3. map components to semantic tokens and state families;
+4. record responsive/input behavior and content stress cases;
+5. render at target scale and compare against the same Visual Basis/profile.
 
-    const container = scene.add.container(0, 0);
+Do not carry a default centered title + stacked CTA layout, gradient background, glass result card, cyan accent, fixed score HUD, fixed icon set, or named font from one project to another. Reuse behavior and accessibility mechanics; re-derive visual expression.
 
-    // Background
-    const bg = scene.add.graphics();
-    createGradientBackground(bg, width, height, 0x0a0e27, 0x1a1040);
-    container.add(bg);
+## Motion Contract
 
-    // Ambient particles
-    createAmbientParticles(scene, 30);
-    container.add(scene.add.graphics()); // Placeholder for particles
-
-    // Title
-    const title = scene.add.text(width / 2, 180, 'GAME TITLE', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '48px',
-        fontStyle: 'bold',
-        color: '#00d4ff',
-    }).setOrigin(0.5).setShadow(0, 4, '#000000', 8);
-    container.add(title);
-
-    // Subtitle
-    const subtitle = scene.add.text(width / 2, 230, 'Your tagline here', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '14px',
-        color: '#8899aa',
-    }).setOrigin(0.5);
-    container.add(subtitle);
-
-    // Buttons
-    const playBtn = createButton(scene, width / 2, 350, {
-        text: 'PLAY',
-        style: 'primary',
-        size: 'large',
-        onClick: () => scene.scene.start('Gameplay'),
-    });
-    container.add(playBtn);
-
-    const optionsBtn = createButton(scene, width / 2, 420, {
-        text: 'OPTIONS',
-        style: 'outline',
-        onClick: () => showOptionsMenu(scene),
-    });
-    container.add(optionsBtn);
-
-    // Best score
-    const bestScore = SaveService.load<number>('best_score', 0);
-    const scoreText = scene.add.text(width / 2, 520, `Best: ${bestScore}`, {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '14px',
-        color: '#666666',
-    }).setOrigin(0.5);
-    container.add(scoreText);
-
-    // Version
-    const version = scene.add.text(width / 2, height - 20, 'v1.0.0', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '10px',
-        color: '#444444',
-    }).setOrigin(0.5);
-    container.add(version);
-
-    return container;
-}
-```
-
-### HUD Layout
-
-```typescript
-export function createHUD(scene: Phaser.Scene): Container {
-    const { width } = scene.cameras.main;
-
-    const container = scene.add.container(0, 0);
-    container.setDepth(1000);
-
-    // Health bar (top-left)
-    const healthBar = createProgressBar(scene, 80, 30, {
-        width: 140,
-        height: 16,
-        value: playerHealth,
-        maxValue: maxHealth,
-        color: 0xff4444,
-        showText: true,
-    });
-    container.add(healthBar);
-
-    // Score (top-right)
-    const scoreLabel = scene.add.text(width - 20, 15, 'SCORE', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '10px',
-        fontStyle: 'bold',
-        color: '#00d4ff',
-        letterSpacing: 2,
-    }).setOrigin(1, 0);
-    container.add(scoreLabel);
-
-    const scoreValue = scene.add.text(width - 20, 30, '0', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '24px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-    }).setOrigin(1, 0);
-    container.add(scoreValue);
-
-    // Combo indicator (center-top)
-    const comboText = scene.add.text(width / 2, 30, '', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#ffd700',
-    }).setOrigin(0.5).setAlpha(0);
-    container.add(comboText);
-
-    return container;
-}
-```
-
-### Game Over Screen
-
-```typescript
-export function createGameOverScreen(scene: Phaser.Scene, score: number): Container {
-    const { width, height } = scene.cameras.main;
-
-    const container = scene.add.container(0, 0);
-
-    // Overlay
-    const overlay = scene.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.7)
-        .setInteractive();
-    container.add(overlay);
-
-    // Panel
-    const panel = createPanel(scene, width / 2, height / 2, {
-        width: 320,
-        height: 380,
-        style: 'glass',
-    });
-    container.add(panel);
-
-    // Title
-    const title = scene.add.text(0, -140, 'GAME OVER', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '36px',
-        fontStyle: 'bold',
-        color: '#ff4444',
-    }).setOrigin(0.5);
-    panel.add(title);
-
-    // Score display
-    const scoreLabel = scene.add.text(0, -80, 'SCORE', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '12px',
-        fontStyle: 'bold',
-        color: '#00d4ff',
-        letterSpacing: 3,
-    }).setOrigin(0.5);
-    panel.add(scoreLabel);
-
-    const scoreValue = scene.add.text(0, -50, '0', {
-        fontFamily: '"Outfit", sans-serif',
-        fontSize: '48px',
-        fontStyle: 'bold',
-        color: '#ffd700',
-    }).setOrigin(0.5);
-    panel.add(scoreValue);
-
-    // Animate score count-up
-    animateCounter(scene, scoreValue, 0, score, 1500);
-
-    // Star rating
-    const stars = calculateStars(score);
-    const starContainer = scene.add.container(0, 0);
-    for (let i = 0; i < 3; i++) {
-        const star = scene.add.text(-40 + i * 40, 20, i < stars ? '★' : '☆', {
-            fontFamily: '"Outfit", sans-serif',
-            fontSize: '36px',
-            color: i < stars ? '#ffd700' : '#333333',
-        }).setOrigin(0.5);
-        starContainer.add(star);
-    }
-    panel.add(starContainer);
-
-    // Buttons
-    const retryBtn = createButton(scene, 0, 100, {
-        text: 'RETRY',
-        style: 'primary',
-        onClick: () => scene.scene.start('Gameplay'),
-    });
-    panel.add(retryBtn);
-
-    const menuBtn = createButton(scene, 0, 155, {
-        text: 'MENU',
-        style: 'outline',
-        onClick: () => scene.scene.start('Menu'),
-    });
-    panel.add(menuBtn);
-
-    return container;
-}
-```
-
-## Animation Patterns
-
-### Entrance Animations
-
-```typescript
-// Staggered fade-in
-export function staggerFadeIn(
-    items: Phaser.GameObjects.GameObject[],
-    delay = 100,
-    duration = 300
-): void {
-    items.forEach((item, index) => {
-        item.setAlpha(0);
-        item.setY(item.y + 20);
-
-        scene.tweens.add({
-            targets: item,
-            alpha: 1,
-            y: item.y - 20,
-            delay: index * delay,
-            duration,
-            ease: 'Back.easeOut',
-        });
-    });
-}
-
-// Scale bounce in
-export function scaleBounceIn(
-    items: Phaser.GameObjects.GameObject[],
-    delay = 100
-): void {
-    items.forEach((item, index) => {
-        item.setScale(0);
-        scene.tweens.add({
-            targets: item,
-            scaleX: 1,
-            scaleY: 1,
-            delay: index * delay,
-            duration: 400,
-            ease: 'Back.easeOut',
-        });
-    });
-}
-```
-
-### Button Micro-interactions
-
-```typescript
-// Button hover scale
-button.on('pointerover', () => {
-    scene.tweens.add({
-        targets: button,
-        scaleX: 1.05,
-        scaleY: 1.05,
-        duration: 100,
-        ease: 'Quad.easeOut',
-    });
-});
-
-button.on('pointerout', () => {
-    scene.tweens.add({
-        targets: button,
-        scaleX: 1,
-        scaleY: 1,
-        duration: 100,
-        ease: 'Quad.easeOut',
-    });
-});
-
-button.on('pointerdown', () => {
-    scene.tweens.add({
-        targets: button,
-        scaleX: 0.95,
-        scaleY: 0.95,
-        duration: 50,
-        ease: 'Quad.easeOut',
-    });
-});
-```
-
-### Screen Transitions
-
-```typescript
-// Fade transition
-export function fadeTransition(
-    scene: Phaser.Scene,
-    from: string,
-    to: string,
-    duration = 300
-): void {
-    const { width, height } = scene.cameras.main;
-
-    const overlay = scene.add.rectangle(width / 2, height / 2, width, height, 0x000000)
-        .setDepth(10000).setAlpha(0);
-
-    scene.tweens.add({
-        targets: overlay,
-        alpha: 1,
-        duration,
-        onComplete: () => {
-            scene.scene.start(to);
-            overlay.setAlpha(1);
-            scene.tweens.add({
-                targets: overlay,
-                alpha: 0,
-                duration,
-                onComplete: () => overlay.destroy(),
-            });
-        },
-    });
-}
-
-// Wipe transition
-export function wipeTransition(
-    scene: Phaser.Scene,
-    direction: 'left' | 'right' | 'up' | 'down',
-    duration = 400,
-    onMidpoint?: () => void
-): Promise<void> {
-    return new Promise((resolve) => {
-        const { width, height } = scene.cameras.main;
-
-        let wipeWidth, wipeHeight;
-        if (direction === 'left' || direction === 'right') {
-            wipeWidth = direction === 'left' ? width : -width;
-            wipeHeight = 0;
-        } else {
-            wipeWidth = 0;
-            wipeHeight = direction === 'up' ? height : -height;
-        }
-
-        const overlay = scene.add.rectangle(
-            direction === 'right' || direction === 'up' ? -wipeWidth / 2 : wipeWidth / 2,
-            direction === 'down' || direction === 'up' ? -wipeHeight / 2 : wipeHeight / 2,
-            Math.abs(wipeWidth) || width,
-            Math.abs(wipeHeight) || height,
-            0x000000
-        ).setDepth(10000);
-
-        scene.tweens.add({
-            targets: overlay,
-            x: direction === 'right' || direction === 'up' ? width + wipeWidth / 2 : -wipeWidth / 2,
-            y: direction === 'down' || direction === 'up' ? height + wipeHeight / 2 : -wipeHeight / 2,
-            duration: duration / 2,
-            ease: 'Quad.easeIn',
-            onComplete: () => {
-                onMidpoint?.();
-                scene.tweens.add({
-                    targets: overlay,
-                    alpha: 0,
-                    duration: duration / 2,
-                    ease: 'Quad.easeOut',
-                    onComplete: () => {
-                        overlay.destroy();
-                        resolve();
-                    },
-                });
-            },
-        });
-    });
-}
-```
+Motion exists to communicate state, spatial relation, continuity, feedback or deliberate brand/game expression. The UI Style Profile owns its character. Specify trigger, property, sequencing, interruption behavior, reduced-motion fallback and performance budget. No DAI Harness-wide hover scale, bounce, stagger, fade distance, duration or easing is a production default. Static screenshots cannot approve motion quality.
 
 ## Responsive Design
 
@@ -1146,68 +441,17 @@ export class FocusManager {
 }
 ```
 
-### Colorblind-Friendly Indicators
+### Color-Independent Indicators
 
-```typescript
-export function createAccessibleIcon(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    type: 'danger' | 'safe' | 'info',
-    style: 'shape' | 'pattern' | 'both' = 'both'
-): Container {
-    const container = scene.add.container(x, y);
-    const size = 24;
-
-    const colors = {
-        danger: { color: 0xff4444, pattern: 'X' },
-        safe: { color: 0x44ff44, pattern: '✓' },
-        info: { color: 0x4488ff, pattern: 'i' },
-    };
-
-    const c = colors[type];
-
-    // Shape indicator
-    if (style === 'shape' || style === 'both') {
-        const shape = scene.add.graphics();
-        if (type === 'danger') {
-            // Triangle
-            shape.fillStyle(c.color);
-            shape.fillTriangle(0, -size / 2, -size / 2, size / 2, size / 2, size / 2);
-        } else if (type === 'safe') {
-            // Circle
-            shape.fillStyle(c.color);
-            shape.fillCircle(0, 0, size / 2);
-        } else {
-            // Square
-            shape.fillStyle(c.color);
-            shape.fillRect(-size / 2, -size / 2, size, size);
-        }
-        container.add(shape);
-    }
-
-    // Pattern/text indicator
-    if (style === 'pattern' || style === 'both') {
-        const pattern = scene.add.text(0, 0, c.pattern, {
-            fontFamily: '"Outfit", sans-serif',
-            fontSize: `${size * 0.6}px`,
-            fontStyle: 'bold',
-            color: '#ffffff',
-        }).setOrigin(0.5);
-        container.add(pattern);
-    }
-
-    return container;
-}
-```
+Critical status must remain understandable without hue. Bind status colors to the active semantic token system and pair them with project-appropriate text, icons, shapes, patterns, position or other redundant cues. Do not carry DAI Harness-wide red/green/blue hex values, glyphs, shapes, fonts or sizes between projects; verify the chosen combination against the actual UI Style Profile and accessibility contract.
 
 ## UI Quality Checklist
 
 ### Visual Quality
-- [ ] Typography follows scale (max 3 sizes per screen)
+- [ ] Typography hierarchy follows the validated project/reference basis and remains readable at real scale
 - [ ] Color roles/emphasis match the approved design system/reference (no universal palette ratio)
-- [ ] Contrast ratios meet WCAG AA (4.5:1 text, 3:1 UI)
-- [ ] Consistent spacing (8px grid)
+- [ ] Contrast ratios meet the applicable current standard/platform requirement
+- [ ] Spacing follows the validated project/reference token system rather than a universal grid
 - [ ] Visual hierarchy clear
 
 ### Interaction Quality
@@ -1242,31 +486,32 @@ export function createAccessibleIcon(
 
 | # | Mistake | Why It Fails | Solution |
 |---|---------|---------------|----------|
-| 1 | Too many font sizes | Visual noise | Max 3 per screen |
-| 2 | Low contrast text | Hard to read | Meet 4.5:1 ratio |
-| 3 | No hover states | Unclear interactivity | Scale + color change |
-| 4 | Tiny touch targets | Missed taps | 48×48px (or 10-15mm) minimum |
-| 5 | No disabled states | Confusing UI | Gray out + reduce opacity |
-| 6 | Animations too fast | Abrupt feel | 200-500ms durations |
-| 7 | Static UI | Feels dead | Subtle idle animations |
-| 8 | Inconsistent spacing | Messy layout | 8px grid system |
-| 9 | No loading states | Appears frozen | Spinners, progress bars |
-| 10 | Color-only feedback | Inaccessible | Add icons, patterns |
-| 11 | Uniform line height multiplier | Headings float apart like they had a fight | Reduce multiplier to 1.1x-1.2x for massive headings; keep 1.4x-1.5x for body text. |
-| 12 | Excessive reading line width | Disrupted reading rhythm | Keep text width bound between 45 and 75 characters per line (sweet spot 60-65 chars). |
+| 1 | Unexplained typography proliferation | Hierarchy becomes noisy or inconsistent | Compare roles against the validated typography system and remove roles with no task/reference rationale |
+| 2 | Low contrast text | Hard to read | Measure against the applicable current accessibility/platform requirement |
+| 3 | Missing interaction state | Affordance/feedback becomes ambiguous | Implement the state behavior defined by the component contract; do not invent a universal hover animation |
+| 4 | Target too small for the actual input mode | Missed or inaccessible interactions | Use the applicable platform/input target requirement and test it on the real device/input mode |
+| 5 | No disabled/unavailable state | Confusing UI | Use the approved state language with redundant semantic cues |
+| 6 | Motion timing disconnected from function/reference | Abrupt, sluggish, or stylistically inconsistent behavior | Derive timing/easing from the grounded motion basis and verify in context |
+| 7 | Unmotivated motion or static treatment | Attention is misallocated | Use motion only where the task/reference basis assigns it a function |
+| 8 | Inconsistent spacing | Grouping and rhythm drift | Use the validated project token/spacing system rather than a universal grid |
+| 9 | Missing async/status state | Appears frozen or ambiguous | Use the approved loading/progress/status pattern appropriate to the latency and task |
+| 10 | Color-only feedback | Inaccessible | Add labels/icons/shapes/patterns as appropriate |
+| 11 | Typography rhythm drift | Text roles lose hierarchy at real scale | Tune line-height/measure from the grounded type system and rendered evidence |
+| 12 | Text measure unsuitable for the task/viewport | Reading or scanning degrades | Validate measure using representative content, viewport, locale and task rather than a fixed character count |
 | 13 | Stat-bloat in skill trees | Choice paralysis and boredom | Limit to meaningful gameplay milestones; support color-coding and search keyword filters. |
+| 14 | HUD-as-dashboard | Persistent cards and decorative callouts obscure gameplay or create competing focal points | Measure overlay coverage, rank information priority, and move noncritical content to contextual/transient layers. |
 
 ## Execution Checklist
 
 ### Design Foundation
 - [ ] Typography system extracted/approved (family, scale, weights, fallbacks)
 - [ ] Color palette created (backgrounds, primary, semantic)
-- [ ] Spacing system (8px grid)
+- [ ] Spacing/token system extracted from the validated project/reference basis
 - [ ] Design tokens exported
 
 ### Component Library
-- [ ] Button (all 5 styles, 3 sizes, states)
-- [ ] Panel/Card (default, glass, solid)
+- [ ] Button variants/sizes/states required by this game and approved UI contract
+- [ ] Container/panel families with evidence-bound surface and geometry roles
 - [ ] Progress bar (with/without label)
 - [ ] Slider (with keyboard support)
 - [ ] Input field (text, number)
@@ -1275,21 +520,21 @@ export function createAccessibleIcon(
 - [ ] Modal/Dialog
 - [ ] Toast/Notification
 
-### Screen Templates
+### Screen Contracts
 - [ ] Menu screen
 - [ ] HUD layout
 - [ ] Game Over screen
 - [ ] Settings screen
 - [ ] Pause menu
-- [ ] Achievement popup
+- [ ] Achievement popup only when required by the game scope
 
 ### Interactions
-- [ ] Button hover/press animations
-- [ ] Screen transitions (fade, wipe)
-- [ ] Staggered list animations
-- [ ] Loading spinners
-- [ ] Score count-up animation
-- [ ] Star rating animation
+- [ ] Relevant input/state feedback; hover only for supported input
+- [ ] Approved screen transitions that preserve readability
+- [ ] List motion only when it serves a declared UX need
+- [ ] Loading indication for actual asynchronous waits
+- [ ] Score feedback appropriate to game state and reduced motion
+- [ ] Rating feedback only when the game has a rating mechanic
 
 ### Responsive
 - [ ] Portrait layout
@@ -1302,3 +547,7 @@ export function createAccessibleIcon(
 - [ ] High contrast mode
 - [ ] Reduced motion support
 - [ ] Colorblind-friendly icons
+
+## Phaser 4 / Three.js experience handoff
+
+New 2D browser projects use Phaser 4; explicit 3D uses Three.js. Preserve verified existing engine/version pins. Map reachable gameplay/screen states to wireframes, applicable character/environment/UI concepts, approved Style DNA, component states and asset IDs. Follow [the game UI kit handoff](references/game-ui-kit.md); reuse an existing kit when it meets the contract. The optional DOM starter is `templates/game/ui-kit/`. A picture of a component family is not a usable interactive kit.

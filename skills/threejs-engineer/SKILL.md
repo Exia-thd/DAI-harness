@@ -24,7 +24,20 @@ tags: [threejs, three.js, 3d, webgl, web-3d, 3d-graphics, webxr, visualization, 
 !`cat skills/_shared/protocols/task-validator.md 2>/dev/null || true`
 !`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
 
-**Fallback:** Work continuously. Print progress constantly.
+### References (Load On Demand)
+- [references/web3d-optimization-and-batching.md](references/web3d-optimization-and-batching.md) — static `mergeGeometries` vertex-color baking, O(1) swap-remove `InstancedMesh` / `BatchedMesh` culling, Tier-0 analytical & blob shadows, shadow-Hz throttling, adaptive resolution governor w/ GPU timer + CPU futility guard + thermal hysteresis, dual-res FBO bilateral upsampling, incremental shader warmup + Vite GLSL slimmer, zero-GC scratch pools, pooled DOM nameplates, and raw WebGL2/WebGPU vs Three.js rubric.
+- [references/procedural-worlds-and-streaming.md](references/procedural-worlds-and-streaming.md) — toroidal rolling clipmap textures, chunk streaming + LRU GPU disposal, VP frustum-plane extraction, O(1) spatial hash grid, hysteresis LOD, headless deterministic world/dungeon generation + coarse-to-fine climate interpolation, fixed-timestep accumulator, 3D analytic 2-bone IK, and stepped-on-twos animation with reduced-motion toggles.
+- [references/brushwild-recipe-map.md](references/brushwild-recipe-map.md) — pinned provenance (`kevintngo/procedural-rpg@941a4008`, MIT), exclusions, and 11-technique adaptation map.
+
+**Fallback:** Work continuously and report observed verification evidence.
+
+## Scope & Exclusions (Not For)
+- **Owns:** Three.js 3D scene architecture, camera/input control, GLB/glTF asset integration, custom shaders/post-processing, and deterministic GPU resource disposal.
+- **Not For:** 2D browser games (`phaser4-engineer`), native Unity/Unreal/Godot development, or designing game mechanics (`game-designer`).
+
+## Deterministic Verification (Schema v2)
+- Verify simulation/import logic with unit tests + `game_asset_import.py` and rendered scene behavior via `runGameTest`/`createGameBrowser` (capturing live frames and confirming clean teardown via `scripts/runtime/dev-run.sh` + runtime ledger).
+- Bind observed build/test/render outputs to `tree_sha` (`kernel/VERIFY.md`); mark unbenchmarked target-device GPU/FPS budgets `UNVERIFIED`.
 
 ## Identity
 
@@ -298,32 +311,56 @@ export class CameraController {
 
 ### Step 2.2: Follow Camera
 
+Consume the designer's [action card](../game-designer/references/game-feel.md)
+for camera-relative control, scale, occlusion and the intended follow behavior.
+Pass finite non-negative elapsed **seconds** accepted by the existing loop;
+convert units once. The loop owns pause/background/large-gap policy: no second
+Timer, RAF or hidden clamp here. `followLambda` is a configurable rate, not a
+universal feel value. Equal elapsed stationary-target tests check consistency;
+moving-target samples have discretization error and comfort needs playtest.
+
 ```typescript
 export class FollowCamera {
     private offset: THREE.Vector3;
     private lookAtOffset: THREE.Vector3;
+    private readonly desiredPosition = new THREE.Vector3();
+    private readonly lookAtTarget = new THREE.Vector3();
 
     constructor(
         private camera: THREE.PerspectiveCamera,
         private target: THREE.Object3D,
         offset = new THREE.Vector3(0, 5, 10),
-        lookAtOffset = new THREE.Vector3(0, 0, 0)
+        lookAtOffset = new THREE.Vector3(0, 0, 0),
+        private followLambda = 5 // Example rate in s^-1; tune for the actual game.
     ) {
+        if (!Number.isFinite(followLambda) || followLambda < 0) {
+            throw new RangeError('followLambda must be finite and non-negative');
+        }
         this.offset = offset;
         this.lookAtOffset = lookAtOffset;
     }
 
-    public update(): void {
-        // Calculate desired camera position
-        const targetPosition = this.target.position.clone();
-        const desiredPosition = targetPosition.clone().add(this.offset);
+    public update(deltaSeconds: number): void {
+        // Reuse pre-allocated scratch vectors to keep the render loop zero-GC.
+        this.desiredPosition.copy(this.target.position).add(this.offset);
 
-        // Smooth camera movement
-        this.camera.position.lerp(desiredPosition, 0.1);
+        // Frame-rate-independent approach; the caller owns the accepted elapsed time.
+        this.camera.position.x = THREE.MathUtils.damp(
+            this.camera.position.x, this.desiredPosition.x,
+            this.followLambda, deltaSeconds
+        );
+        this.camera.position.y = THREE.MathUtils.damp(
+            this.camera.position.y, this.desiredPosition.y,
+            this.followLambda, deltaSeconds
+        );
+        this.camera.position.z = THREE.MathUtils.damp(
+            this.camera.position.z, this.desiredPosition.z,
+            this.followLambda, deltaSeconds
+        );
 
         // Look at target
-        const lookAt = targetPosition.clone().add(this.lookAtOffset);
-        this.camera.lookAt(lookAt);
+        this.lookAtTarget.copy(this.target.position).add(this.lookAtOffset);
+        this.camera.lookAt(this.lookAtTarget);
     }
 
     public setOffset(offset: THREE.Vector3): void {
@@ -727,6 +764,8 @@ export class ObjectPool<T extends GameObject> {
 ```
 
 ### Step 4.3: Instanced Objects
+
+> For O(1) swap-remove dynamic instancing, `BatchedMesh` per-instance culling, and static `mergeGeometries` vertex-color baking, load [references/web3d-optimization-and-batching.md](references/web3d-optimization-and-batching.md).
 
 ```typescript
 export class InstancedObjects {

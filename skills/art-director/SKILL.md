@@ -1,6 +1,8 @@
 ---
 name: art-director
-description: Direct and govern a production visual system across game art, product visuals, UI themes, characters, environments, props, illustration, motion, and generated asset families. Use for art direction, Style DNA, style frames, color scripts, shape language, visual hierarchy, material and lighting rules, family bibles, visual consistency, generation contracts, art reviews, and production-readability gates after a concept direction has been selected.
+description: "Use when concept selection is complete for Style DNA, style frames, color scripts, asset-family consistency, generation contracts, production readability, and multi-scale visual QA."
+version: 4.0.0
+tags: [art-direction, style-dna, color-script, visual-qa, asset-families, generation-contracts, game-art]
 ---
 
 # Art Director
@@ -11,10 +13,7 @@ camera, viewport, platform, and asset budget.
 
 ## Authority Boundary
 
-Consume the selected concept packet from `concept-artist` and
-`PIPELINE_CONTEXT.visual_basis`. Own the approved Style DNA, art-direction
-brief, color script, family bibles, style-frame gates, generation contracts,
-cross-asset reviews, and visual acceptance decisions.
+Consume the selected concept packet from `concept-artist` and the exact validated `PIPELINE_CONTEXT.visual_basis`/Visual Evidence Card binding. Own the approved Style DNA, art-direction brief, color script, family bibles, style-frame gates, generation contracts, cross-asset reviews, and visual acceptance decisions.
 
 Do not reopen broad concept exploration unless evidence shows the selected
 direction cannot satisfy the brief. Do not own shader implementation, engine
@@ -22,8 +21,7 @@ import automation, UI information architecture, or final product acceptance;
 handoff those concerns to `technical-artist`, engine specialists,
 `ui-designer`, and the control plane.
 
-If the concept boundary or visual basis is materially missing, return
-`NEEDS_PIPELINE_GROUNDING` with the exact missing decision. Read
+If the concept boundary or visual basis is materially missing, not `GROUNDED`, or does not bind the same evidence-card IDs as the Concept Packet, return `NEEDS_PIPELINE_GROUNDING` with the exact missing decision. Never backfill a missing palette/style mechanism from training memory, model consensus, or aesthetic self-confidence. Read
 [art-direction-system.md](references/art-direction-system.md) for the complete
 direction canvas, family-bible template, and review rubric.
 
@@ -62,9 +60,7 @@ profile defines no token, cost, or goal quota.
    artifacts.
 7. **Production truth over concept cheats.** Camera, animation, responsiveness,
    memory, legibility, accessibility, and content volume constrain direction.
-8. **No universal aesthetic defaults.** Palette size, grids, fonts, outline
-   widths, contrast, or “AI tells” come from the approved basis and target—not
-   generic style folklore.
+8. **No universal aesthetic defaults.** Palette size, grids, fonts, outline widths, timing, contrast, or “AI tells” come from the validated basis and target—not generic style folklore or training prior. Heuristics in `game-visual-foundations.md` are analysis lenses only.
 
 ## Core Workflow
 
@@ -87,8 +83,7 @@ Write a direction statement:
 
 ### 2. Translate the Approved Basis into Style DNA
 
-Extract measurable rules from `STYLE`, `TARGET`, `SUBJECT`, `COMPOSITION`,
-`MATERIAL`, `LIGHTING`, `CAMERA`, `MOTION`, and `PLATFORM` references.
+First verify the exact Visual Evidence Card binding. Then extract measurable rules from the inspected `STYLE`, `TARGET`, `SUBJECT`, `COMPOSITION`, `MATERIAL`, `LIGHTING`, `CAMERA`, `MOTION`, and `PLATFORM` references, preserving each observed mechanism's applicability and causality limits.
 
 Define only the applicable dimensions:
 
@@ -154,6 +149,24 @@ resolved.
 At each gate return `PASS`, `CONCERNS`, or `FAIL`. A concern names the evidence,
 impact, owner, and next test. Missing applicable evidence is `FAIL`.
 
+After the direction gates pass, each individual character, environment, prop
+or VFX effect runs through the
+[Game Art Production Pipeline](../_shared/protocols/game-art-production-pipeline.md):
+one Asset Card per asset (`scripts/art-direction/asset-card.py`), stage gates in
+track order, and a `lock` stage you own that binds the registered inventory
+version to the approved contract hash. For characters, the `model-sheet` stage
+is yours: the turnaround and scale lineup become the identity anchor every later
+generation is conditioned on and checked against.
+
+Use the [stage prompt templates](prompt-templates/game-production/) for the
+stage sheets: character model sheet and expression sheet, environment
+paintover, and the environment `kit-spec` as a 3D modular kit or a 2D tileset.
+Each template names the Asset Card stage and evidence kinds it produces. After
+the model sheet passes, every character prompt binds it as the `SUBJECT`
+reference role, and the production stage's `identity-check` evidence is a
+side-by-side of the new asset against the model sheet at the same view and scale.
+Generate that deterministic `identity-check` side-by-side pre-filter with `scripts/art-direction/identity-drift.py` (visual review of the side-by-side image still governs; see [game-art-production-pipeline.md](../_shared/protocols/game-art-production-pipeline.md#in-context-review-harness)).
+
 ### 6. Define Asset-Family Bibles
 
 For each family—character, creature, environment, prop, vehicle, UI surface,
@@ -171,26 +184,29 @@ Reject a family that only works as one polished hero asset.
 
 ### 7. Compile Generation and Handoff Contracts
 
-When AI generation is used, prompts are downstream of the direction contract.
-Bind each request to reference roles, identity invariants, composition/camera,
-material/light behavior, allowed variation, prohibited drift, output format, and
-target-engine constraints. Negative constraints must be specific to observed or
+When AI generation is used, prompts are downstream of the evidence-bound direction contract. Bind each request to the validated visual-basis id/card IDs, `model_prior_used_as_evidence=false`, reference roles, identity invariants, composition/camera, material/light behavior, allowed variation, prohibited drift, output format, and target-engine constraints. Negative constraints must be specific to observed or
 credible drift; do not paste generic negative-prompt lists.
+
+When the active host runtime exposes a native image-generation tool or subagent (such as `image-generator`), execute the compiled contract directly instead of exporting text-only prompt files or accepting placeholder Canvas/SVG art. Always pass the passed `style-frame` (`STYLE`) and character `model-sheet` (`SUBJECT`) as reference image inputs to prevent family drift, then run `scripts/art-direction/postprocess-gen-asset.py` (background cutout, RGB edge-bleed, safe margin/pivot, 0-alpha banner flattening) before engine import and P3 visual gates (see [game-art-production-pipeline.md](../_shared/protocols/game-art-production-pipeline.md#host-native-image-generation--post-processing)). Emit text-only prompt kits only when the host exposes no image generator or the user asks for external manual generation.
 
 For versioned game-art production, use the repository contracts and scripts:
 
 ```bash
 python3 scripts/art-direction/style-contract.py validate .daiharness/art-direction/game-art-contract.json
 python3 scripts/art-direction/asset-lifecycle.py --help
+python3 scripts/art-direction/postprocess-gen-asset.py --help
+python3 scripts/art-direction/sprite-anim-qc.py --help
+python3 scripts/art-direction/validate-shaders.py --help
 bash scripts/art-direction/art-pipeline.sh --help
 bash scripts/art-direction/vision-review.sh --help
 ```
 
 Relevant schemas:
 
-- `contracts/game-art-contract.v2.schema.json`
+- `contracts/game-art-contract.v2.schema.json` (including optional `style.vfx` & `style.motion` fields)
 - `contracts/game-art-inventory.v1.schema.json`
 - `contracts/game-art-engine-import.v1.schema.json`
+- `schemas/game-motion-vfx-contract.schema.json` (shared fixed-tick frame data, animation markers, VFX/SFX sync, and hitstop clock splits)
 
 Treat script output as mechanical evidence, not an aesthetic verdict.
 
@@ -216,8 +232,9 @@ production feasibility. Cite concrete deviations and corrective mechanisms.
 Produce the smallest applicable set:
 
 - art-direction brief and direction statement;
-- approved Style DNA;
-- reference-role map;
+- exact GROUNDED visual-basis id/card IDs;
+- approved Style DNA derived from that evidence;
+- reference-role map with applicability/causality boundaries;
 - style frame and gate record;
 - COLOR SCRIPT;
 - asset-family bible(s);
@@ -253,3 +270,8 @@ bibles, color/state logic, generation/import contracts, real-context evidence,
 known exceptions, prohibited drift, and unresolved risks. Return a concept-level
 failure to `concept-artist`; return implementation constraints to the relevant
 technical owner as `DOMAIN_FINDING`.
+
+## Scope, Verification & Guardrail Contract
+
+- **Out of Scope (Not For):** broad concept exploration (`concept-artist`), shader/asset import code (`technical-artist`), or web DOM implementation (`frontend-engineer`).
+- **Deterministic Verifier:** Validate creative handoffs with `scripts/art-direction/creative-handoff.py`, `scripts/art-direction/asset-card.py`, and `scripts/art-direction/identity-drift.py` (visual review governs).

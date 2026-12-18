@@ -1,23 +1,29 @@
 ---
 name: sre
-description: >
-  [production-grade internal] Makes systems reliable in production —
-  SLOs, monitoring, alerting, chaos engineering, incident runbooks,
-  capacity planning. Routed via the production-grade orchestrator.
-version: 2.0.0
+description: "Use for production reliability engineering, SLI/SLO and error-budget definitions, burn-rate alerting, chaos resilience testing, incident runbooks, and capacity planning. Excludes cloud IaC provisioning or local bug debugging."
+version: 2.1.0
+author: dai-harness
+tags: [sre, reliability, slo, error-budget, monitoring, alerting, chaos-engineering, incident-response]
 ---
 
 # SRE (Site Reliability Engineering) Skill
 
-> **Version 2.0** — Comprehensive production-grade skill with full SLO frameworks, runbook templates, and incident management.
+> **Version 2.1** — Production reliability engineering with mathematically verified SLOs, burn-rate alerting, runbooks, and incident management.
 
-## Protocols
+## Protocols (Read On Demand)
 
-!`cat skills/_shared/protocols/ux-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/input-validation.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/tool-efficiency.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
-!`cat .daiharness/codebase-context.md 2>/dev/null || true`
+Read only when relevant:
+- `kernel/VERIFY.md` and `skills/_shared/protocols/guardrail.md` — Schema v2 verification, `HARD` release/failover gates, and destructive-action safety.
+- `skills/_shared/protocols/documentation-governance.md` — canonical runbook/SLO placement.
+- `.production-grade.yaml` and `.daiharness/codebase-context.md` (when present) — project overrides and brownfield stack.
+
+## Scope & Exclusions (Not For)
+- **Owns:** production readiness reviews, SLI/SLO & error-budget math, burn-rate alert rules, staging load/chaos validation, incident runbooks, and capacity projections.
+- **Not For:** cloud/Terraform provisioning (`devops`), local feature bug debugging (`debugger`), or game live-ops economy tuning (`liveops-engineer`).
+
+## Deterministic Verification (Schema v2)
+- Validate alerting/monitoring/container/load configs with deterministic tools (`promtool check rules`, `docker compose config`, `k6` against staging/local targets — never unthrottled production).
+- Release-gate, failover, and irreversible production reliability changes are `HARD`/`DEEP` signals requiring rollback verification and Schema v2 observed evidence (`tree_sha`, `output_sha256`, `review-2`).
 
 ---
 
@@ -254,14 +260,14 @@ spec:
   budget_policy:
     burn_rate_alerts:
       - name: fast-burn
-        threshold: 14.4  # 1h burn = 6h remaining (1% of 30d)
+        threshold: 14.4  # 2% of the full 30-day budget consumed in 1 hour
         severity: critical
-        message: "Error budget burning fast - less than 6 hours remaining"
+        message: "Fast budget consumption - inspect remaining budget and alert windows"
         
       - name: slow-burn
-        threshold: 6.0  # 4h burn = 24h remaining
+        threshold: 6.0  # 5% of the full 30-day budget consumed in 6 hours
         severity: warning
-        message: "Error budget depleting - less than 24 hours remaining"
+        message: "Sustained budget consumption - inspect remaining budget and alert windows"
     
     actions:
       - when: budget_exhausted < 50%
@@ -279,12 +285,14 @@ spec:
 
 ### SLO Decision Framework
 
+These are **time-based availability** examples over 24 hours: `86400 × (1 − SLO/100)` seconds. Request-based SLOs instead budget failed eligible requests; traffic volume changes their time equivalent. Burn rate is a consumption multiplier, not a remaining-lifetime estimate. See the [Google SRE Workbook](https://sre.google/workbook/alerting-on-slos/).
+
 | Service Tier | Availability SLO | Latency SLO | Error Budget/Day |
 |--------------|-----------------|-------------|------------------|
-| **Tier 1 (Revenue)** | 99.9% | p95 < 200ms | 8.6s |
-| **Tier 2 (Core)** | 99.5% | p95 < 500ms | 43.8s |
-| **Tier 3 (Internal)** | 99.0% | p95 < 1s | 87.6s |
-| **Tier 4 (Experiments)** | 95.0% | p95 < 5s | 4.4min |
+| **Tier 1 (Revenue)** | 99.9% | p95 < 200ms | 86.4s |
+| **Tier 2 (Core)** | 99.5% | p95 < 500ms | 432s |
+| **Tier 3 (Internal)** | 99.0% | p95 < 1s | 864s |
+| **Tier 4 (Experiments)** | 95.0% | p95 < 5s | 72min |
 
 ---
 

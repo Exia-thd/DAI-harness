@@ -1,65 +1,32 @@
 ---
 name: game-asset-vfx
-description: "Orchestrates game visual effects (VFX), custom shader generation, particle system parameters, and post-processing layers. Use when the user requests particle systems, screen shakes, spell/ability effects, shader-based transitions, or visual feedbacks in Phaser, Three.js, Unity, Unreal, Godot, or Roblox."
-version: 1.0.0
+description: "Use for real-time game VFX: particles, shaders, flipbooks, trails, combat impacts, game feel, combo/win celebrations, and VFX optimization (hiệu ứng game/VFX/combo). Excludes video editing, ads/trailers, and photo editing."
+version: 5.0.0
 ---
 
-# Game Asset Vfx (LITE)
+# Game Asset & VFX (LITE)
 
-## SOLVE Step 2: GROUND (Game Asset Vfx Domain Slots)
-| Assumption | Check command / file read | Result | Script-produced evidence |
-|---|---|---|---|
-| Target game development framework and graphics libraries are installed | `cat package.json \| jq '.dependencies["phaser"] // .dependencies["three"]'` | ... | run the check command and paste output |
-| Existing shader assets, material files, or particle JSON setups exist | `find assets/ -name "*vfx*" -o -name "*particle*" -o -name "*.glsl"` | ... | run the check command and paste output |
+## Scope & Exclusions (Not For)
+- **Owns:** Real-time game particles, procedural shaders, flipbooks, trails/ribbons, combat impacts, combo/win celebrations, and VFX budgets across Web/Three/Phaser 4/PixiJS/Canvas, Unity, Unreal, Godot, and Roblox.
+- **Not For:** Video editing, ads/trailers, standalone photo editing, game rules/economy (`game-designer`), or reward authority.
 
-## SOLVE Step 3: DECOMPOSE (Game Asset Vfx Domain Slots)
-Format: `n. ACTION | TARGET | CHECK`
+## Domain Grounding
+- Verify the actual engine/version/renderer, camera, target device, and effect manager from manifests/code (Capacitor alone does not identify a renderer).
+- Consume `PIPELINE_CONTEXT.visual_basis`; missing production art grounding returns `NEEDS_PIPELINE_GROUNDING`. Recipes are exploratory starting points.
+- Trace committed events, entity revision, scene generation, restart, and reward authority — gameplay/rewards must never depend on effect completion.
+- Consume the designer's [action card](../game-designer/references/game-feel.md) and coordinate hitstop/markers with [animation-engineer](../animation-engineer/LITE.md) via `schemas/game-motion-vfx-contract.schema.json`.
+- Inspect palette/silhouette, protected gameplay/UI regions, overlap load, motion preferences, and measured CPU/GPU baseline first.
 
-1. AUDIT | Analyze renderer blend modes (e.g., Additive, Screen) and context capacity | Verify engine and viewport properties allow alpha transparency overlay without black boundaries.
-2. GENERATE | Write custom fragment/vertex GLSL shaders or design JSON emitter properties | Ensure mathematical formulas in the GPU pipeline are optimized to prevent mobile/XR stuttering.
-3. INTEGRATE | Attach visual effects triggers and emitter pools to game loop events | Verify instantiation uses recycling (Object Pools) rather than continuously creating active objects.
+## Domain Actions & Verifiers
+1. SPECIFY | Meaning, 3-phase timeline (Anticipation → Impact → Erosion), and 6-layer priority | Shape, timing, and value hierarchy before particle count; anchor additive highlights over dark alpha-backed layers when daylight readability needs it.
+2. AUTHOR | Atlas/flipbook/SDF/ribbon/mesh or procedural shader | Stay on the actual renderer; clear trails on reuse; never clone materials per hit; GPU particles are not always faster on mobile. When an effect needs custom illustrated decals or painterly sprite textures and the host exposes a native image generator (e.g. `image-generator`), generate reference-anchored rasters and clean them with `scripts/art-direction/postprocess-gen-asset.py` instead of faking them with crude primitives.
+3. INTEGRATE | Pool reuse/reset + independent active admission cap | Fixed-size pools (e.g., `ObjectPool.maxSize`) are not active caps.
+4. GUARD | Event revision, scene generation, and per-play token | Stale callbacks, cancel/restart, backgrounding, and duplicate rewards stay harmless.
+5. ADAPT | Reduced-motion/no-flash + persistent result cue | Essential state stays perceivable; review XAG 103/117/118 overlap.
+6. VERIFY | Run `validate-shaders.py`, `sprite-anim-qc.py` (flipbooks), temporal `vision-review.sh --type vfx`, and real-device p95/p99/overdraw/thermal profiling (`VERIFY.md` Schema v2) | Report untested limits as `UNVERIFIED`.
 
-## Common Mistakes Checklist
-- **Dynamic Emitter Allocation**: Creating new Particle Emitter instances inside the game update loop or on every event trigger instead of utilizing a recycled Object Pool, causing high garbage collection stutter.
-- **Precision Type Overkill**: Specifying highp precision variables uniformly in mobile fragment shaders instead of mediump/lowp, heavily impacting shader execution on low-spec GPUs.
-- **Transparent Canvas Artifacts**: Applying additive blend settings on elements without activating transparent canvas configurations, resulting in unrendered solid black backing frames.
-- **No-Reset Particle Destructors**: Failing to dispose of materials, textures, and vertex array buffers on shader or state transitions, triggering WebGL context loss errors.
-- **Non-Compliant Naming Standards**: Storing VFX metadata documents under `docs/` using uppercase, camelCase, or space naming structures instead of strictly lowercase kebab-case.
+## Load Only as Needed
+Read [SKILL.md](SKILL.md), then load only the needed slice: [VFX craft](references/vfx-craft-and-antislop.md), [shaders/flipbooks](references/procedural-shaders-and-flipbooks.md), [recipes](references/art-and-recipes.md), [Web](references/web-rendering.md), [Unity](references/unity.md), [Godot](references/godot.md), [Unreal](references/unreal.md), [Roblox](references/roblox.md), [lifecycle/a11y](references/lifecycle-and-accessibility.md), [profiling](references/profiling-and-acceptance.md), [sources](references/sources.md).
 
-### Step 1: Ground runtime framework and asset location
-```bash
-cat package.json | grep -E "(phaser|three)"
-```
-
-### Step 2: Create a high-performance, recycled particle effect configuration in `src/vfx/fire-burst.ts`
-```typescript
-import Phaser from 'phaser';
-
-export class FireBurstVFX {
-  private particles: Phaser.GameObjects.Particles.ParticleEmitter;
-
-  constructor(scene: Phaser.Scene, x: number, y: number) {
-    // Verified: Leverages standard framework particle engines with pooling
-    this.particles = scene.add.particles(x, y, 'flare-texture', {
-      lifespan: 600,
-      speed: { min: 100, max: 250 },
-      scale: { start: 0.8, end: 0 },
-      blendMode: 'ADD', // Standard additive glow blend
-      lifespan_variance: 150,
-      quantity: 12,
-      emitting: false
-    });
-  }
-
-  // Trigger explosive blast from the pooled emitter
-  public triggerBurst(x: number, y: number) {
-    this.particles.setPosition(x, y);
-    this.particles.explode(24);
-  }
-
-  // Explicitly release resources to protect WebGL contexts from leaks
-  public destroy() {
-    this.particles.destroy();
-  }
-}
-```
+## Common Mistakes
+Avoid soft-circle confetti spam, linear constant-velocity bursts, un-cleared trails on reuse, per-hit material clones/dynamic lights, guessed imports, pool retention mistaken for active caps, completion-driven rewards, background catch-up bursts, and stacked full-screen flashes.

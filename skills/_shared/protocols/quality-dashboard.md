@@ -21,7 +21,7 @@ superseded_by: null
 
 Update `.daiharness/quality-metrics.json` with the latest quality gate results (from quality-gate.md).
 
-Display mini-status in task_boundary:
+Display mini-status in the host's progress/status indicator:
 ```
 TaskStatus: "T3a complete — Quality: 92/100 (A) ✓"
 ```

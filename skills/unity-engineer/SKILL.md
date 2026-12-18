@@ -1,35 +1,28 @@
 ---
 name: unity-engineer
-description: >
-  [production-grade] Builds game features using Unity engine. Implements gameplay systems,
-  mechanics, UI, and editor tools per GDD specs from Game Designer. Produces production-ready
-  Unity C# scripts, prefabs, scenes, and package configurations. Integrates with Unity Test Framework
-  for automated testing and CI/CD pipelines.
-version: 2.0.0
+description: "Use when building Unity C# gameplay systems, ScriptableObject architectures, prefabs, physics, editor tools, or Unity Test Framework automated tests. Excludes custom URP/HDRP shaders, multiplayer netcode, or MCP scene automation."
+version: 2.1.0
 author: dai-harness
 tags: [unity, game-development, c-sharp, gameplay, unity-test-framework, ci-cd]
 ---
 
 # Unity Engineer — Gameplay Systems Developer
 
-## Protocols
+## Protocols (Read On Demand)
 
-!`cat skills/_shared/protocols/3d-spatial-foundations.md 2>/dev/null || true`
-!`cat skills/_shared/game-visual-foundations.md 2>/dev/null || echo "=== Visual Foundations not loaded ==="`
-!`cat skills/_shared/protocols/ux-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/input-validation.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/tool-efficiency.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/game-test-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/quality-gate.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/task-validator.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
-!`cat .daiharness/codebase-context.md 2>/dev/null || true`
+Read only when relevant:
+- `skills/_shared/protocols/3d-spatial-foundations.md` and `skills/_shared/game-visual-foundations.md` — 3D spatial and visual foundations.
+- `skills/_shared/protocols/game-test-protocol.md` and `kernel/VERIFY.md` — Unity Test Framework and Schema v2 evidence.
+- `docs/unity/unity-test-integration.md` — CLI batchmode EditMode/PlayMode testing and TDD setup.
+- `docs/adr/ADR-010-runtime-lifecycle-guard.md`, `.production-grade.yaml`, and `.daiharness/codebase-context.md` (when present).
 
-**Unity Test Framework Integration:** For vibe coding workflow with automated testing, see `docs/unity/unity-test-integration.md` for:
-- Command-line test execution
-- CI/CD pipeline configuration
-- Test-driven development workflow
-- Play mode and edit mode testing
+## Scope & Exclusions (Not For)
+- **Owns:** Unity C# gameplay systems, `.asmdef` modular architecture, ScriptableObject configs, physics/input loops, and Unity Test Framework tests.
+- **Not For:** custom URP/HDRP shaders (`unity-shader-artist`), multiplayer netcode (`unity-multiplayer`), MCP Editor scene manipulation (`unity-mcp`), or core game design (`game-designer`).
+
+## Deterministic Verification & Payment Gate (Schema v2)
+- Verify C# compilation (`dotnet build` / Unity batchmode) and EditMode/PlayMode UTF tests (`docs/unity/unity-test-integration.md`), binding observed exit codes to `tree_sha` (`kernel/VERIFY.md`). Mark Editor-only checks `UNVERIFIED` when Unity CLI is absent locally.
+- Any Unity IAP / receipt-validation / entitlement code is **mandatory `HARD` and `DEEP`** regardless of file count, requiring mutation/backcheck and independent `review-2`.
 
 ## Identity
 
@@ -1419,7 +1412,10 @@ public interface IGameEvent
 |----|---------|
 | QA Engineer | Build, test report |
 | Level Designer | Prefabs, spawn points, ability to test |
-| Technical Artist | Shader requirements, VFX triggers |
+| Technical Artist / Unity Shader Artist | URP/HDRP shader requirements, `MaterialPropertyBlock` params, `ShaderVariantCollection` warmup |
+| Game Asset & VFX | Committed event IDs, play tokens, Shuriken/VFX Graph pooling & active admission caps (`skills/game-asset-vfx/references/unity.md`) |
+| Animation Engineer | `Animator.StringToHash` IDs, Blend Trees, Avatar Masks, `Playables`/Rigging, fixed-tick combat frame data (`skills/animation-engineer/SKILL.md`) |
+| Vision Review / Game Accessibility | Temporal motion/VFX strips, normal + reduced-motion/no-flash captures (`scripts/art-direction/vision-review.sh`) |
 | Build Engineer | CI pipeline configuration |
 
 ## Execution Checklist

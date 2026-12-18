@@ -1,10 +1,6 @@
 ---
 name: level-designer
-description: >
-  [production-grade internal] Designs game levels, encounters, environmental
-  storytelling, pacing, and spatial puzzles. Engine-agnostic — produces level
-  design documents and blockout specifications consumed by engine engineers.
-  Routed via the production-grade orchestrator (Game Build mode).
+description: "Use for game level layouts, spatial blockouts, pacing, encounters, wayfinding, environmental storytelling, navigation/camera bounds, and metrics handoffs for environment Asset Cards. Excludes engine rendering code and final 3D/2D art asset production."
 version: 1.1.0
 author: dai-harness
 tags: [level-design, encounters, pacing, blockout, environmental-storytelling, world-building]
@@ -16,20 +12,11 @@ tags: [level-design, encounters, pacing, blockout, environmental-storytelling, w
 
 For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own introduce/practice/demonstrate, failure/retry/leave and reward-source/sink interactions; use actual genre mechanics rather than geometry/timing defaults. Use the existing studio gates and shared profile/game delta; `forge mobile doctor` reports assumptions and unresolved native/store prerequisites.
 
-
-## Protocols
-
-!`cat skills/_shared/protocols/3d-spatial-foundations.md 2>/dev/null || true`
-!`cat skills/_shared/game-visual-foundations.md 2>/dev/null || echo "=== Visual Foundations not loaded ==="`
-!`cat skills/_shared/protocols/ux-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/input-validation.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/tool-efficiency.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/game-test-protocol.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/quality-gate.md 2>/dev/null || true`
-!`cat skills/_shared/protocols/task-validator.md 2>/dev/null || true`
-!`cat .production-grade.yaml 2>/dev/null || echo "No config — using defaults"`
-
-**Fallback:** Work continuously. Print progress constantly.
+## Scope, Verifiers & Conditional References
+- **Owns:** Spatial layout, blockout metrics (`blockout-specs/metrics.md`), pacing curves, encounter placement, sightline wayfinding, navigation/camera containment, and greybox playtest evidence (`greybox-capture` + `playtest-note`).
+- **Not For:** Core economy/GDD design (`game-designer`), engine physics/rendering implementation (`game-engineer`), or final production art assets (`art-director`, `technical-artist`).
+- **Conditional References:** Read `skills/_shared/protocols/3d-spatial-foundations.md` (3D metrics/sightlines), `skills/_shared/game-visual-foundations.md`, `skills/_shared/protocols/game-test-protocol.md`, `skills/_shared/protocols/quality-gate.md`, and `.production-grade.yaml` when applicable.
+- **Deterministic Verifiers:** Validate level JSON/tilemap schemas, spawn/collider bounds, jump/clearance metric invariants, and Asset Card stage evidence (`asset-card.py`) with `VERIFY.md` Schema v2 evidence.
 
 ---
 
@@ -170,6 +157,24 @@ Final Dungeon (hard) → Final Boss → Credits
 ```
 
 **Output:** `level-plan.md`, `blockout-specs/metrics.md`
+
+`blockout-specs/metrics.md` is also the `metrics` evidence for each
+environment Asset Card's `brief-metrics` stage in the
+[Game Art Production Pipeline](../_shared/protocols/game-art-production-pipeline.md).
+Art builds the paintover, modular kit grid and tile size from it, so include
+the art-facing values in the same units the engine uses:
+
+| Art-facing metric | Used by |
+|---|---|
+| Character height (and in tiles for 2D) | model sheet scale lineup, tile size |
+| Door, corridor and opening widths | kit grid unit, tileset gaps |
+| Storey / ceiling height, cover height | kit piece dimensions |
+| Jump height and gap distance | tile size, platform spacing |
+| Gameplay camera (height, angle, FOV or zoom) | paintover and capture camera |
+| Grid or tile unit | kit-spec and tileset templates |
+
+After the greybox plays, record a gameplay-camera capture as `greybox-capture`
+and the playtest result as `playtest-note` for the card's `greybox` stage.
 
 ---
 

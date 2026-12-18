@@ -1,45 +1,31 @@
 ---
 name: code-quality-engineer
-description: "Orchestrates static analysis, linting, formatting audits, complexity checks, and code intelligence risk assessments. Use when the user requests code reviews, refactoring, static analysis, linting setup, pre-commit hook audits, or code quality scoring."
-version: 1.0.0
+description: "Use for static analysis setup, linter/formatter configuration, AI code slop gates, cyclomatic complexity reduction, dead-code removal, and safe structural refactoring."
+version: 2.0.0
 ---
 
 # Code Quality Engineer (LITE)
 
-## SOLVE Step 2: GROUND (Code Quality Engineer Domain Slots)
+## Scope & Exclusions
+Own deterministic static analysis, linter/formatter enforcement, AI-slop detection, complexity/duplication reduction, and behavior-preserving refactoring. **Not for** full pull-request architecture/spec review (`code-reviewer`), OWASP/STRIDE security audits (`security-engineer`), or root-cause bug debugging (`debugger`).
+
+## SOLVE Step 2: GROUND
 | Assumption | Check command / file read | Result | Script-produced evidence |
 |---|---|---|---|
-| Project tech stack and language profile are established | `cat .daiharness/project-profile.json` | ... | run the check command and paste output |
-| Active linters and code formatting packages are configured | `cat package.json \| jq '.devDependencies \| keys' \| grep -E \"(eslint\|prettier\|biome)\"` | ... | run the check command and paste output |
-| The DAI memory code graph is present and initialized | `dai-memory status` | ... | run the check command and paste output |
+| Project tech stack & linter configs | Inspect `package.json`, `ruff.toml`, `pyproject.toml`, `.shellcheckrc`, `tsconfig.json` | ... | Verified active linter/formatter configs and scripts |
+| Deterministic AI-slop baseline | Run `python3 scripts/ci/slop-check.py` (or project complexity/duplication/lint checks) | ... | Recorded exit code, God-function/CC counts, and violation list |
+| Symbol blast radius before refactoring | Run `dai-memory impact` / `detect-changes` or caller search on target symbols | ... | Captured caller list, risk tier, and affected flows |
 
-## SOLVE Step 3: DECOMPOSE (Code Quality Engineer Domain Slots)
+## SOLVE Step 3: DECOMPOSE
 Format: `n. ACTION | TARGET | CHECK`
 
-1. IMPACT | Execute symbol blast-radius and impact evaluations via the DAI memory code graph | Warn the user if the impact analysis returns a HIGH or CRITICAL risk level.
-2. AUDIT | Run static linters, format checkers, and security vulnerability scans | Verify zero critical linting errors or formatting warnings exist in the modified file set.
-3. SCORE | Assess code quality, complexity levels, and compliance against the Quality Gate | Ensure the generated or updated module matches a Production Ready Grade A status (Score 90-100).
+1. IMPACT | Run symbol blast-radius analysis before touching shared interfaces | Flag HIGH/CRITICAL risk before refactoring.
+2. SLOP & STATIC GATE | Run deterministic checks (`python3 scripts/ci/slop-check.py`, `ruff`, `eslint`, `tsc`, `shellcheck`) | Reject bare `except:`, empty `catch {}`, unquoted shell hazards (`SC2115`/`SC2086`/`SC2164`), duplicate code files, and personal path leaks.
+3. COMPLEXITY & DE-BLOAT | Inspect changed functions for structural erosion (>100 LOC, CC > 20, copy-paste helpers) | Decompose monoliths into cohesive units without changing public contracts.
+4. VERIFY | Re-run targeted tests and static gates unchanged after refactor | Capture Schema v2 evidence (`VERIFY.md`: exact command, `tree_sha`, `output_sha256`) without weakening lint rules or test oracles.
 
-## Common Mistakes Checklist
-- **Ignoring Code Graph Impact Warnings**: Modifying high-touch symbols without running `dai-memory impact` first, or neglecting HIGH/CRITICAL risk alerts on shared interfaces.
-- **Bypassing Static Code Audits**: Committing code that fails linting or formatting checks, bypassing Git hook validations (e.g., Husky + lint-staged).
-- **Formatting with Find-and-Replace**: Renaming functions, variables, or symbols across multiple files using string replacement instead of calling `dai-memory rename`.
-- **Non-Compliant Report Naming**: Saving code quality, linter profiles, or security audits under `docs/` using CamelCase, spaces, or absolute paths instead of lowercase kebab-case (e.g., `CodeQualityReport.md` instead of `code-quality-report.md`).
-- **Context Bloat with Large Logs**: Dumping massive, raw linter outputs or verbose compiler stack traces directly into the active prompt instead of summarizing or offloading.
-
-### Step 1: Execute dai-memory impact analysis before refactoring a core validation symbol
-```bash
-dai-memory impact validateUser --direction upstream
-```
-
-### Step 2: Run linter and formatting checks on modified files
-```bash
-npm run lint -- --file src/utils/user-validator.ts
-```
-
-### Step 3: Refactor the file to fix warnings, run local checks, and calculate the Quality Gate Score
-```bash
-# Correcting typescript types to resolve the any warning...
-npm run lint -- --file src/utils/user-validator.ts
-dai-memory detect-changes --scope staged
-```
+## Common Mistakes
+- **Lint Theater:** Disabling safety rules (`SC2115`, `SC2086`, `no-explicit-any`) globally instead of fixing underlying defects.
+- **Structural Erosion:** Accepting green tests while functions bloat past 150 LOC / CC > 25 or duplicate existing helpers.
+- **Blind Refactors:** Editing shared symbols without checking upstream callers or `dai-memory impact`.
+- **Transient Doc Pollution:** Writing one-off lint dumps into canonical `docs/` (violates `documentation-governance.md`).

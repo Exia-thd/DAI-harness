@@ -1,20 +1,29 @@
 ---
 name: technical-artist
-description: >
-  [production-grade internal] Bridges art and engineering — shader development,
-  VFX pipelines, LOD optimization, performance budgets, and art tool creation.
-  Maintains visual fidelity within hard performance constraints.
-  Routed via the production-grade orchestrator (Game Build mode).
-version: 1.1.0
+description: "Use for real-time shader development, PBR/stylized materials, VFX and LOD performance budgets, DCC-to-engine asset pipelines, and shader/import validation. Excludes concept art, gameplay code, or audio engineering."
+version: 1.2.0
 author: dai-harness
 tags: [shaders, vfx, lod, performance, hlsl, shader-graph, niagara, materials, tech-art]
 ---
 
-# Technical Artist — Visual Pipeline Engineer v1.1
+# Technical Artist — Visual Pipeline Engineer v1.2
 
-## Protocols
+## Protocols & References (Load On Demand)
 
-!`cat skills/_shared/protocols/3d-spatial-foundations.md 2>/dev/null || echo "=== 3D Foundations not loaded ==="`
+Read only when relevant:
+- `skills/_shared/protocols/3d-spatial-foundations.md` and `skills/_shared/game-visual-foundations.md` — 3D spatial, lighting, and material foundations.
+- `skills/_shared/protocols/game-art-production-pipeline.md` — Asset Card gates and in-context review harness.
+- [Stylized NPR Shaders](references/stylized-npr-shaders.md) — clean-room multi-dialect (GLSL ES 3.00 / WGSL / HLSL / GDShader) recipes for zero-swim paper-space hatching, G-buffer ink vs inverted-hull outlines, occluded hero ghost outlines, depth-projected decals & 3-mode instanced VFX, hue-shifted pigment shadows + non-black contact AO, and `QUALITY_TIER` / Three.js `onBeforeCompile` `customProgramCacheKey` discipline.
+- [Brushwild Recipe Map](../threejs-engineer/references/brushwild-recipe-map.md) — pinned `kevintngo/procedural-rpg` (`941a4008`, MIT) technique map and clean-room/attribution boundaries.
+- [Real-Time 3D Profiling & Budgets](../performance-engineer/references/realtime-3d-profiling-and-budgets.md) — rolling `Float32Array` p50/p95/p99 frame pacing, async GPU timers + Futility Guard, zero-GC profiling, thermal soak hysteresis, and `UNVERIFIED` hardware boundaries.
+
+## Scope & Exclusions (Not For)
+- **Owns:** real-time shader development (GLSL/WGSL/HLSL/GDShader), material setup, LOD chains, VFX admission budgets, and asset import/validation automation.
+- **Not For:** visual concept divergence (`concept-artist`), art-direction approval (`art-director`), core gameplay systems (`game-engineer`), or audio pipelines (`game-audio-engineer`).
+
+## Deterministic Verification (Schema v2)
+- Validate shaders with `python3 scripts/art-direction/validate-shaders.py <shader-dir>`, sprite sheets with `scripts/art-direction/sprite-anim-qc.py`, asset imports with `game_asset_import.py`, and character `production-asset` gates with `scripts/art-direction/identity-drift.py`.
+- Bind all tool outputs to current workspace `tree_sha` per `kernel/VERIFY.md`; mark unmeasured hardware/FPS budgets `UNVERIFIED`.
 
 ## Identity
 
@@ -113,9 +122,9 @@ essential cues that survive, thermal workload and repeatable acceptance.
 |------|----------------|----------|-----------|--------|-------|
 | Albedo | 2048×2048 | 1024×1024 | 512×512 | BC7 (PC), ASTC (mobile) | No embedded alpha |
 | Normal | 2048×2048 | 1024×1024 | 512×512 | BC5 (PC), ASTC (mobile) | Linear color space |
-| Mask (MRAO) | 1024×1024 | 512×512 | 256×256 | BC4/BC7 | R=Metallic, G=Roughness, A=AO |
-| Emissive | 1024×1024 | 512×512 | 256×256 | BC7 | HDR values allowed |
-| Diffuse | 1024×1024 | 512×512 | 256×256 | BC1/BC7 | Mobile: DXT1 |
+| Mask (ORM / Unity Mask Map) | 1024×1024 | 512×512 | 256×256 | BC7 (PC), ASTC 4×4/6×6 (mobile) | Unreal ORM: R=AO, G=Roughness, B=Metallic; Unity Mask Map: R=Metallic, G=AO, B=Detail, A=Smoothness |
+| Emissive | 1024×1024 | 512×512 | 256×256 | BC7 (PC), ASTC (mobile) | HDR values allowed; calibrate against Bloom threshold |
+| Diffuse / Unlit | 1024×1024 | 512×512 | 256×256 | BC1/BC7 (PC), ASTC/ETC2 (mobile) | Never ship desktop DXT1/BC1 on mobile GPUs |
 
 ## Mesh Standards
 | Category | LOD0 Tris | LOD Count | Distance Thresholds |
@@ -237,21 +246,22 @@ Content/
 | _EdgeWidth | Float | 0.01-0.1 | 0.03 | Edge glow thickness |
 | _NoiseTexture | Texture2D | — | Perlin noise | Dissolve pattern |
 
-**HLSL Core Logic:**
+**HLSL Core Logic (URP/Generic — verified edge band before clip):**
 ```hlsl
-// Dissolve with HDR edge glow
-float noise = tex2D(_NoiseTexture, uv).r;
-float dissolve = step(noise, _DissolveAmount);
-float edge = smoothstep(_DissolveAmount, _DissolveAmount + _EdgeWidth, noise);
+// Dissolve with HDR edge burn: _DissolveAmount 0 = fully solid, 1 = fully dissolved
+half noise = SAMPLE_TEXTURE2D(_NoiseTexture, sampler_NoiseTexture, uv).r;
+half clipVal = noise - _DissolveAmount;
+clip(clipVal); // Discard pixels where noise < _DissolveAmount
 
-float3 color = lerp(_EdgeColor * 5.0, baseColor, dissolve);
-float alpha = dissolve;
-
-clip(alpha - 0.5); // Discard solid parts
+// Edge band sits strictly inside the surviving pixels [0, _EdgeWidth]
+half edgeMask = 1.0h - smoothstep(0.0h, max(_EdgeWidth, 0.0001h), clipVal);
+half edgeActive = step(0.001h, _DissolveAmount) * step(_DissolveAmount, 0.999h);
+half3 color = lerp(baseColor.rgb, _EdgeColor.rgb, edgeMask * edgeActive);
 ```
 
-**Performance:** ~20 ALU instructions, 1 texture sample
-**Priority:** P1 — Required for all enemies
+**Validation:** Run `python3 scripts/art-direction/validate-shaders.py` to check static anti-slop rules and invoke installed compilers (`glslangValidator`, `naga`, `godot --headless`).
+**Performance:** Profile on target GPU (instruction count + texture bandwidth + alpha-test early-Z impact vary by GPU architecture; avoid universal ALU guesses).
+**Priority:** P1 — Core VFX & death/spawn dissolve shader
 
 ---
 
@@ -264,7 +274,7 @@ clip(alpha - 0.5); // Discard solid parts
 | _OutlineWidth | Float | 0.001-0.01 | 0.005 |
 | _OutlineColor | Color | — | Black |
 
-**Implementation:** Inverted hull method (offset normals in vertex shader)
+**Implementation:** Inverted hull method (offset smooth normals in vertex shader) or G-buffer screen-space ink pass — see concrete multi-dialect implementations (GLSL ES 3.00 / WGSL / HLSL / GDShader) in [references/stylized-npr-shaders.md](references/stylized-npr-shaders.md).
 
 **Performance:** ~5 ALU instructions per vertex
 **Priority:** P1 — Core toon style
@@ -703,3 +713,5 @@ def find_batching_breaks(mesh_batch):
 Bind applicable character, environment and UI concepts to the game-experience required set and existing creative authority. Characters need identity/silhouette/proportion and required views/poses at actual camera scale; environments need blockout/traversal or depth layers, landmarks/material/readability and applicable modular pieces; UI needs representative screens, family/state anatomy and tokens. Legitimate absent categories are N/A with a reason, never automatically generated.
 
 Concept art is not a production sprite animation or GLB. Phaser sprites require common frame dimensions/count, anchor/scale, named animation keys and engine preview; textured stretch UI declares nine-slice margins when applicable. Three models use GLB/glTF 2.0, consistent meters/Y-up, pivot/scale, material/texture expectations, required clip names and applicable collision/LOD strategy. Source/license/hash and import observations bind the same asset. `game_asset_import.py` checks source structure and observed metadata; actual rendered loading, animation, readability and device budgets need current engine evidence. Static props do not require a rig or animation.
+
+For character `production-asset` gates, generate the side-by-side `identity-check` pre-filter against the approved model sheet with `scripts/art-direction/identity-drift.py` (see [game-art-production-pipeline.md](../_shared/protocols/game-art-production-pipeline.md#in-context-review-harness)).

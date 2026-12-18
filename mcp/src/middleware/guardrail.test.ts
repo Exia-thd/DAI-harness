@@ -97,45 +97,51 @@ describe('ProcessPolicyEvaluator', () => {
     expect(evaluation, evaluation.reason).toMatchObject({ action: 'allow' });
   });
 
-  it('discovers the nearest workspace ancestor when launched from its mcp directory', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'dai-harness-cwd-layout-'));
-    const mcpDirectory = join(root, 'mcp');
-    const script = join(root, 'scripts/lite/policy-check.sh');
-    mkdirSync(join(root, '.daiharness'), { recursive: true });
-    mkdirSync(join(root, 'scripts/lite'), { recursive: true });
-    mkdirSync(mcpDirectory);
-    writeFileSync(join(root, '.daiharness/execution-policy.yaml'), 'mode: strict\n');
-    writeFileSync(
-      script,
-      [
-        '#!/usr/bin/env bash',
-        '[[ "$(cd "$(dirname "$DAIHARNESS_POLICY_FILE")/.." && pwd -P)" = "$(pwd -P)" ]] || exit 3',
-        'exit 0',
-      ].join('\n'),
-      { mode: 0o700 },
-    );
-    vi.stubEnv('DAIHARNESS_WORKSPACE', '');
-    vi.stubEnv('DAIHARNESS_DIR', '');
-    vi.stubEnv('DAIHARNESS_POLICY_FILE', '');
+  // An MCP host that leaves `${workspaceFolder}` unexpanded must not pin the
+  // workspace to that literal path; discovery runs as if the variable were unset.
+  it.each(['', '${workspaceFolder}'])(
+    'discovers the nearest workspace ancestor when launched from its mcp directory (workspace env %j)',
+    async (configuredWorkspace) => {
+      const root = mkdtempSync(join(tmpdir(), 'dai-harness-cwd-layout-'));
+      const mcpDirectory = join(root, 'mcp');
+      const script = join(root, 'scripts/lite/policy-check.sh');
+      mkdirSync(join(root, '.daiharness'), { recursive: true });
+      mkdirSync(join(root, 'scripts/lite'), { recursive: true });
+      mkdirSync(mcpDirectory);
+      writeFileSync(join(root, '.daiharness/execution-policy.yaml'), 'mode: strict\n');
+      writeFileSync(
+        script,
+        [
+          '#!/usr/bin/env bash',
+          '[[ "$(cd "$(dirname "$DAIHARNESS_POLICY_FILE")/.." && pwd -P)" = "$(pwd -P)" ]] || exit 3',
+          'exit 0',
+        ].join('\n'),
+        { mode: 0o700 },
+      );
+      vi.stubEnv('DAIHARNESS_WORKSPACE', configuredWorkspace);
+      vi.stubEnv('DAIHARNESS_DIR', '');
+      vi.stubEnv('DAIHARNESS_POLICY_FILE', '');
 
-    // This case is about workspace-ancestor discovery, not the policy
-    // deadline. The 2s production default is not enough to spawn bash on a
-    // loaded Windows box, so the evaluator returned config-error and a
-    // discovery test failed for a reason it never meant to measure. The
-    // deadline itself is asserted separately, by the timeoutMs: 20 case below.
-    const evaluator = new ProcessPolicyEvaluator({
-      cwd: mcpDirectory,
-      timeoutMs: 30_000,
-    });
+      // This case is about workspace-ancestor discovery, not the policy
+      // deadline. The 2s production default is not enough to spawn bash on a
+      // loaded Windows box, so the evaluator returned config-error and a
+      // discovery test failed for a reason it never meant to measure. The
+      // deadline itself is asserted separately, by the timeoutMs: 20 case below.
+      const evaluator = new ProcessPolicyEvaluator({
+        cwd: mcpDirectory,
+        timeoutMs: 30_000,
+      });
 
-    await expect(evaluator.evaluate('Bash', { cmd: 'echo safe' })).resolves.toMatchObject({
-      action: 'allow',
-    });
-    // The test's own budget must exceed the evaluator's deadline above, or the
-    // 30s deadline is unreachable and vitest's 10s default fails the case
-    // before the evaluator can answer — reporting a timeout instead of the
-    // discovery result this case exists to assert.
-  }, 60_000);
+      await expect(evaluator.evaluate('Bash', { cmd: 'echo safe' })).resolves.toMatchObject({
+        action: 'allow',
+      });
+      // The test's own budget must exceed the evaluator's deadline above, or the
+      // 30s deadline is unreachable and vitest's 10s default fails the case
+      // before the evaluator can answer — reporting a timeout instead of the
+      // discovery result this case exists to assert.
+    },
+    60_000,
+  );
 
   itJq(
     'uses the canonical policy script when generated MCP config has no DAIHARNESS_DIR',

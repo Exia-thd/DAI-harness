@@ -92,6 +92,18 @@
     {
       "path": "skills/game-designer/references/game-feel.md",
       "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/game-evaluation-rubric.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/game-art-production-pipeline.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/ux-ui-production-pipeline.md",
+      "type": "operations"
     }
   ],
   "project_docs": {
@@ -106,7 +118,8 @@
     "docs/active-roadmap.md",
     "docs/adr/ADR-011-central-docs-hub.md",
     "docs/adr/ADR-012-bounded-peer-collaboration.md",
-    "skills/_shared/protocols/documentation-governance.md"
+    "skills/_shared/protocols/documentation-governance.md",
+    "skills/_shared/protocols/ux-ui-production-pipeline.md"
   ],
   "adapters": {
     "git": true,
@@ -137,7 +150,10 @@
       "skills/_shared/protocols/game-test-protocol.md",
       "skills/_shared/protocols/design-mindset-and-rules.md",
       "templates/game/mobile-monetization/README.md",
-      "skills/game-designer/references/game-feel.md"
+      "skills/game-designer/references/game-feel.md",
+      "skills/_shared/protocols/game-evaluation-rubric.md",
+      "skills/_shared/protocols/game-art-production-pipeline.md",
+      "skills/_shared/protocols/ux-ui-production-pipeline.md"
     ],
     "exclude": [
       "docs/archive/**",

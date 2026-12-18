@@ -1191,8 +1191,8 @@
     "lifecycle": "active",
     "health": "on_track",
     "phase": "SUSTAIN",
-    "summary": "The stop gate now judges each turn by what that turn changed, on Windows as well as POSIX. A UserPromptSubmit hook (Claude Code and Codex) records a private baseline of the dirty files before work starts, and Stop compares content, mode, index state and commits against it, so files left dirty by earlier work no longer force evidence on a read-only answer. The baseline lives under .daiharness/runtime/turn-scopes and is written through secure_paths.SecureDir: descriptor-relative on POSIX, and on Windows a pinned handle chain that refuses junctions and symlinks, inside the user profile. Any missing, expired, corrupt, redirected or mismatched baseline, and any git failure, keeps the whole-worktree gate. Capture costs about 1 s, most of it one git status call; the hook fails open with a 10 s timeout.",
-    "updated_at": "2026-12-18T21:16:32+07:00",
+    "summary": "Skills and the art-direction tooling now carry the December upstream content (OpenSpec adopt-upstream-dec-2026). Each upstream file was merged against the newest upstream version equal to the DAI file, so DAI edits survive; upstream's code-graph references now name the DAI memory code graph, and files describing DAI-owned systems kept their DAI text, as did files whose new text needs upstream features DAI never adopted or pins upstream's own model assignments. New art-direction scripts, their schemas and tests came with them, and the MCP guardrail now ignores an unexpanded ${workspaceFolder}. Upstream's routing-engine rewrite, its Windows host-runtime port and the runtime and security hardening were not part of this change. The stop gate scopes admission to the files a turn changed, on Windows too.",
+    "updated_at": "2026-12-19T01:28:10+07:00",
     "blockers": [],
     "risks": [
       {
@@ -1218,6 +1218,12 @@
       {
         "id": "snapshot-mount-node-modules",
         "title": "Mount node_modules into the roadmap replay snapshot instead of copying it: it is 21 percent of the unit suite's cost and is in neither SNAPSHOT_EXCLUDED_DIRS nor VERIFIER_VOLATILE_MOUNTS.",
+        "owner": "Runtime maintainers",
+        "due_date": null
+      },
+      {
+        "id": "upstream-dec-runtime-hardening",
+        "title": "Port the December upstream runtime and security hardening (policy_gate.py single-process gate, escalate.sh credential allowlist and redaction, evidence split-index and stat-cache defenses, local-ci RECORD tamper detection, MCP containment) as its own change, against DAI's gate and escalation code.",
         "owner": "Runtime maintainers",
         "due_date": null
       }

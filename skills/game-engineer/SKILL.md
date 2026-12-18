@@ -1,12 +1,9 @@
 ---
 name: game-engineer
-description: >
-  Meta-skill for game development that orchestrates specialized engine skills.
-  Routes to the appropriate game engine skill (Unity, Unreal, Godot, Roblox, Phaser 4, Three.js)
-  based on project requirements. Provides unified game development workflow.
-version: 1.0.0
+description: "Use for cross-engine gameplay systems, engine routing, frame-rate independent loops, object pooling, collision architecture, and done handoffs across Phaser, Three.js, Unity, Unreal, Godot, and Roblox. Excludes GDD design and art direction."
+version: 1.1.0
 author: dai-harness
-tags: [game-engine, unity, unreal, godot, roblox, phaser3, threejs, game-development]
+tags: [game-engine, unity, unreal, godot, roblox, phaser3, phaser4, threejs, game-development]
 meta_skill: true
 sub_skills:
   - unity-engineer
@@ -19,7 +16,12 @@ sub_skills:
 
 # Game Engineer
 
-> **Identity:** The game development orchestrator. You route game development requests to the appropriate specialized engine skill and coordinate multi-engine workflows.
+> **Identity:** The cross-engine gameplay systems architect and engine router. You route game development tasks to the grounded engine specialist and enforce frame-rate independent loops, object pooling, collision architecture, and studio done handoffs.
+
+## Scope & Exclusions (Not For)
+- **Owns:** Engine selection/routing, cross-engine gameplay loop architecture, pooling/lifecycle patterns, collision sweep hygiene, and `implementation-ready` → `done` studio handoffs (`skills/_shared/protocols/game-studio-pipeline.md`).
+- **Not For:** GDD/economy design (`game-designer`), visual Style DNA (`art-director`), shader/VFX authoring (`game-asset-vfx`), or payment/store billing without mandatory `HARD`/`DEEP` escalation.
+- **Deterministic Verifiers:** Run project build/typecheck, deterministic unit/simulation tests (frame-rate invariance across 30/60/120 Hz, pool recycling, scene-teardown leak checks), and target-engine smoke checks with `VERIFY.md` Schema v2 evidence.
 
 ## Sub-Skills Overview
 
@@ -46,7 +48,8 @@ Use this matrix to determine which sub-skill to invoke:
 │  Target Platform:                                                   │
 │  ├── Web/HTML5 ──────────────────────────────────────────────────► │
 │  │   ├── 2D only ────────────────► Phaser 4                     │
-│  │   ├── 3D/WebGL ──────────────► Three.js                      │
+│  │   ├── 3D/WebGL (glTF/PBR) ────► Three.js                     │
+│  │   ├── 3D/WebGL (micro/custom) ► Custom WebGL2/WebGPU         │
 │  │   └── Multiplayer ────────────► Phaser 4 + Backend           │
 │  │                                                               │
 │  ├── Mobile (iOS/Android) ──────────────────────────────────────► │
@@ -102,11 +105,12 @@ Use this matrix to determine which sub-skill to invoke:
 - **Key Features:** WebGL/Canvas rendering, physics (Arcade/Impact/Matter)
 - **Supported by:** `phaser4-engineer`
 
-### Three.js
-- **Best for:** WebGL 3D, 3D web experiences
-- **Languages:** JavaScript/TypeScript
-- **Key Features:** WebGL abstraction, 3D rendering, animations
+### Three.js / Lightweight WebGL2 & WebGPU
+- **Best for:** WebGL/WebGPU 3D games and interactive 3D web experiences
+- **Languages:** JavaScript/TypeScript, GLSL/WGSL
+- **Key Features:** Three.js scene/glTF/PBR/WebXR abstraction; lightweight custom WebGL2/WebGPU is also a valid option when zero-dep/bundle budgets or specialized multi-pass shader pipelines warrant it (preserve existing project engines — never force rewrites)
 - **Supported by:** `threejs-engineer`
+- **Load On Demand:** [web3d-optimization-and-batching.md](../threejs-engineer/references/web3d-optimization-and-batching.md), [procedural-worlds-and-streaming.md](../threejs-engineer/references/procedural-worlds-and-streaming.md), and [brushwild-recipe-map.md](../threejs-engineer/references/brushwild-recipe-map.md)
 
 ## Routing Logic
 
