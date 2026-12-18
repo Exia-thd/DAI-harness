@@ -104,23 +104,61 @@ def _windows_table() -> dict[int, tuple[int, int, str]]:
     if not pairs:
         raise ValueError("empty-process-snapshot")
 
-    rows: dict[int, tuple[int, int, str]] = {}
-    for pid, parent in pairs:
-        created = None
+    def creation_time(pid: int) -> int | None:
         handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-        if handle:
-            try:
-                times = (wintypes.FILETIME * 4)()
-                if kernel32.GetProcessTimes(
-                    handle,
-                    ctypes.byref(times[0]),
-                    ctypes.byref(times[1]),
-                    ctypes.byref(times[2]),
-                    ctypes.byref(times[3]),
-                ):
-                    created = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
-            finally:
-                kernel32.CloseHandle(handle)
+        if not handle:
+            return None
+        try:
+            times = (wintypes.FILETIME * 4)()
+            if kernel32.GetProcessTimes(
+                handle,
+                ctypes.byref(times[0]),
+                ctypes.byref(times[1]),
+                ctypes.byref(times[2]),
+                ctypes.byref(times[3]),
+            ):
+                return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+            return None
+        finally:
+            kernel32.CloseHandle(handle)
+
+    entries = [(pid, parent, creation_time(pid)) for pid, parent in pairs]
+    # A process that has exited is absent from the snapshot, but while anything
+    # holds a handle to it (a supervisor's Popen does) its pid is not reused and
+    # its creation time is still readable. Those are the parents whose links
+    # can still be checked after they are gone.
+    listed = {pid for pid, _ in pairs}
+    held = {}
+    for parent in {parent for _, parent in pairs} - listed:
+        created = creation_time(parent) if parent > 0 else None
+        if created is not None:
+            held[parent] = created
+    return _windows_rows(entries, held)
+
+
+def _windows_rows(
+    entries: list[tuple[int, int, int | None]],
+    held: dict[int, int] | None = None,
+) -> dict[int, tuple[int, int, str]]:
+    """Build census rows from ``(pid, parent pid, creation FILETIME)`` triples.
+
+    Toolhelp32 reports the pid of the process that created each process, and
+    never updates it: once that creator exits, Windows may hand its pid to an
+    unrelated, newer process. A parent cannot be born after its child, so a
+    recorded parent that is younger than the child is a recycled number, and
+    the link is reported as ``0`` (no known parent). Left in place, it made a
+    long-lived bystander look like a descendant of whichever job leader drew
+    that pid: the job was quarantined and its leader killed.
+
+    ``held`` gives creation times of exited processes that are still held open,
+    so the same check applies after the job leader has exited. A parent whose
+    birth is unknown keeps its link: an orphan's tie to its exited creator is
+    what lets a supervisor still reach a descendant that outlived its parent.
+    """
+    born = dict(held or {})
+    born.update({pid: created for pid, _, created in entries if created is not None})
+    rows: dict[int, tuple[int, int, str]] = {}
+    for pid, parent, created in entries:
         if created is None:
             # Without a creation time there is no birth token, and a row with a
             # guessed one would let a recycled pid pass as the original. Leaving
@@ -128,6 +166,8 @@ def _windows_table() -> dict[int, tuple[int, int, str]]:
             # be wrong here.
             continue
         birth = hashlib.sha256(f"{pid}:{created}".encode()).hexdigest()
+        if born.get(parent, created) > created:
+            parent = 0
         # No process groups on this platform: see HAS_PROCESS_GROUPS.
         rows[pid] = (parent, pid, birth)
     if not rows:
