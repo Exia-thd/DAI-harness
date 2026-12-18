@@ -903,6 +903,24 @@ def _project_claude_hook_owns(
     return False
 
 
+def _capture_turn_baseline(root: Path, payload: dict[str, Any]) -> None:
+    """Record which paths were dirty when this host turn began.
+
+    The Stop gate uses it to ask only about this turn's changes. Failure never
+    blocks the prompt: Stop then keeps its whole-worktree scope. The notice
+    names only the error type, never a prompt, path or credential.
+    """
+    try:
+        from turn_scope import capture_turn
+
+        capture_turn(root, payload)
+    except Exception as error:  # noqa: BLE001 - fail open by design
+        sys.stderr.write(
+            f"[DAIHARNESS-TURN-SCOPE] unavailable:{type(error).__name__}; "
+            "Stop uses worktree scope\n"
+        )
+
+
 def run_hook(
     platform: str, event: str, raw_input: str, workspace: str | Path | None = None
 ) -> int:
@@ -920,6 +938,8 @@ def run_hook(
         if _project_claude_hook_owns(root, platform, event, payload):
             _allow_output(platform, event)
             return 0
+        if event == "UserPromptSubmit":
+            _capture_turn_baseline(root, payload)
         manifest = load_manifest(root)
         selected = select_rules(manifest, platform, event)
         result = build_context(

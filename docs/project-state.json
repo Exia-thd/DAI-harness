@@ -1191,8 +1191,8 @@
     "lifecycle": "active",
     "health": "on_track",
     "phase": "SUSTAIN",
-    "summary": "The Windows process census no longer lets a recycled parent pid adopt an older process. Toolhelp32 keeps each process's creator pid after the creator exits, so when a job leader drew that pid, the supervisor counted an unrelated, older process (in the captured run, a `tail.exe` from the calling shell) as an escaped descendant, terminated the leader and quarantined the job. That was the intermittent failure of `test_three_real_supervisors_serialize_heavy_effects`, about 1 run in 40 under process churn. `process_census._windows_rows` now drops a parent link whose parent was born after the child, including an exited leader still held open by its Popen handle, and keeps links whose parent birth is unknown so an orphaned descendant is still reached. Unit tests cover the rows and a supervise() regression; 0 of 80 churned runs failed afterwards. Project memory, repaired in the previous change, is unchanged.",
-    "updated_at": "2026-12-18T18:12:17+07:00",
+    "summary": "The stop gate now judges each turn by what that turn changed, on Windows as well as POSIX. A UserPromptSubmit hook (Claude Code and Codex) records a private baseline of the dirty files before work starts, and Stop compares content, mode, index state and commits against it, so files left dirty by earlier work no longer force evidence on a read-only answer. The baseline lives under .daiharness/runtime/turn-scopes and is written through secure_paths.SecureDir: descriptor-relative on POSIX, and on Windows a pinned handle chain that refuses junctions and symlinks, inside the user profile. Any missing, expired, corrupt, redirected or mismatched baseline, and any git failure, keeps the whole-worktree gate. Capture costs about 1 s, most of it one git status call; the hook fails open with a 10 s timeout.",
+    "updated_at": "2026-12-18T21:16:32+07:00",
     "blockers": [],
     "risks": [
       {
@@ -1218,12 +1218,6 @@
       {
         "id": "snapshot-mount-node-modules",
         "title": "Mount node_modules into the roadmap replay snapshot instead of copying it: it is 21 percent of the unit suite's cost and is in neither SNAPSHOT_EXCLUDED_DIRS nor VERIFIER_VOLATILE_MOUNTS.",
-        "owner": "Runtime maintainers",
-        "due_date": null
-      },
-      {
-        "id": "windows-turn-baseline",
-        "title": "Design a Windows-capable turn baseline for the stop gate: the upstream turn_scope refuses to anchor one on Windows, so pre-existing dirty files force evidence on read-only turns there.",
         "owner": "Runtime maintainers",
         "due_date": null
       }

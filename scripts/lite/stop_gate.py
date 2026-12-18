@@ -57,6 +57,14 @@ except ImportError:  # An older global install must preserve the old Stop path.
         return ContinuityResult("off")
 
 
+try:
+    from turn_scope import files_changed_this_turn
+except ImportError:  # A partial install without scripts/runtime keeps the full scope.
+
+    def files_changed_this_turn(*_args: Any, **_kwargs: Any) -> list[str] | None:
+        return None
+
+
 from verify_gate import _check_stubs, _find_evidence, changed_files
 
 
@@ -222,7 +230,18 @@ def _is_docs_continuity_path(value: str, material_paths: tuple[str, ...] = ()) -
 
 
 def _files_to_check(root: Path, payload: dict[str, Any]) -> list[str]:
-    combined = [*_payload_files(payload), *changed_files(root)]
+    """Files the Stop decision covers: this turn's changes when proven.
+
+    ``payload`` must be the raw host payload. Evidence discovery rewrites
+    ``turn`` during normalization, and the turn baseline is keyed by the host's
+    own session and turn ids. Without a trusted baseline the scope is the whole
+    worktree, as it always was.
+    """
+    scoped = files_changed_this_turn(root, payload)
+    combined = [
+        *_payload_files(payload),
+        *(changed_files(root) if scoped is None else scoped),
+    ]
     return list(dict.fromkeys(value for value in combined if value))
 
 
@@ -768,9 +787,9 @@ def main() -> int:
         return _emit_allow(
             platform, args.typed_stop_decision, "unverified", "stop_hook_reentry", True
         )
+    files = _files_to_check(root, raw_payload)
     payload = _normalize_payload(root, raw_payload)
     payload["platform"] = platform
-    files = _files_to_check(root, payload)
     continuity: ContinuityResult = check_continuity(root, payload, files=files)
     if continuity.status == "retry":
         return _emit_block(

@@ -70,6 +70,26 @@ A success claim must satisfy the kernel `VERIFY` contract. Higher-tier model out
 
 ## Evidence schema v2
 
+The `UserPromptSubmit` hook (Claude Code and Codex) records a private baseline,
+keyed by the host session and turn, before the turn's work starts. Stop then
+compares file content, mode, index state and commits against it, so files that
+were already dirty and stay unchanged do not turn a status-only answer into a
+code-change completion. New edits, staging, deletions, committed changes and
+explicit payload file lists stay in scope, and an explicit verification claim
+still requires correlated evidence. This narrows admission only; it does not
+change the full-tree evidence fingerprint below. Claude Code sends no turn id,
+so its baseline is per session and is replaced on each prompt.
+
+A missing, expired, unsafe or mismatched baseline keeps the conservative
+whole-worktree gate, and so does any git failure. Prompt-hook failures emit a
+`[DAIHARNESS-TURN-SCOPE]` notice that carries no prompt content. Baselines are
+bounded and created once per exact turn, under `.daiharness/runtime/turn-scopes`,
+through `secure_paths.SecureDir`: descriptor-relative no-follow I/O on POSIX,
+and on Windows a verified chain that refuses any reparse point and is pinned
+while in use. Windows has no permission bits to check, so there the directory
+must also lie inside the user profile. The baseline is same-user correlation
+data, not authenticated proof of who edited a file.
+
 Code-change completion is fail-closed and exact-turn correlated:
 
 1. Each material acceptance ID and claim maps to exact concrete project-owned
