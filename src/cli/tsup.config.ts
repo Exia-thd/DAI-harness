@@ -1,14 +1,19 @@
-import { defineConfig } from 'tsup';
+import { defineConfig } from "tsup";
+import { buildOutputDir } from "./scripts/build-output.mjs";
 
 export default defineConfig({
-  entry: ['src/index.ts'],
-  format: ['esm'],
+  outDir: buildOutputDir(),
+  entry: ["src/index.ts"],
+  format: ["esm"],
   dts: true,
   splitting: false,
   sourcemap: true,
   clean: true,
   treeshake: true,
   minify: false,
-  platform: 'node',
+  platform: "node",
+  noExternal: ["markdown-it"],
+  // Keep the literal spelling checked by the repository's Node runtime policy.
+  // prettier-ignore
   target: 'node22',
 });

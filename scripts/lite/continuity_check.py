@@ -136,7 +136,10 @@ def _node_locale_sorted_paths(
             ["node", "-e", _NODE_LOCALE_SORT_SCRIPT],
             input=json.dumps(values, ensure_ascii=False),
             capture_output=True,
-            text=True,
+            # Node reads and writes UTF-8. Decoding with the parent's locale
+            # (cp1252 on many Windows hosts) fails on Vietnamese and other
+            # non-Latin-1 path names.
+            encoding="utf-8",
             timeout=CHECK_TIMEOUT_SECONDS,
             check=False,
         )

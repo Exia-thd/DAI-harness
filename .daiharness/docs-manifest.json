@@ -104,6 +104,94 @@
     {
       "path": "skills/_shared/protocols/ux-ui-production-pipeline.md",
       "type": "operations"
+    },
+    {
+      "path": "docs/adr/ADR-010-runtime-lifecycle-guard.md",
+      "type": "architecture"
+    },
+    {
+      "path": "docs/adr/ADR-pi-worker-runtime.md",
+      "type": "architecture"
+    },
+    {
+      "path": "docs/guides/game-vfx.md",
+      "type": "operations"
+    },
+    {
+      "path": "workflows/game-skill-evolution.md",
+      "type": "operations"
+    },
+    {
+      "path": "workflows/deep-research.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/research-gate.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/skill-specialization-contract.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/guardrail.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/qa-test-protocol.md",
+      "type": "operations"
+    },
+    {
+      "path": "tests/game/fixtures/threejs-lifecycle/README.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/game-designer/SKILL.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/_shared/protocols/visual-grounding.md",
+      "type": "operations"
+    },
+    {
+      "path": "docs/skill-catalog.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/ui-designer/references/game-ui-kit.md",
+      "type": "operations"
+    },
+    {
+      "path": "templates/game/ui-kit/README.md",
+      "type": "operations"
+    },
+    {
+      "path": "tests/game/fixtures/phaser4-lifecycle/README.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/memory-manager/SKILL.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/ui-designer/references/app-ui-ux-mindset.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/ui-designer/references/evondevkit/workflows-u-v-l-d.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/ui-designer/references/evondevkit/engineering-rules-t-i-r-m-w.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/ui-designer/references/unslop/redline-passes-and-direction.md",
+      "type": "operations"
+    },
+    {
+      "path": "skills/ui-designer/references/unslop/signs-tokens-and-visuals.md",
+      "type": "operations"
     }
   ],
   "project_docs": {
@@ -119,7 +207,15 @@
     "docs/adr/ADR-011-central-docs-hub.md",
     "docs/adr/ADR-012-bounded-peer-collaboration.md",
     "skills/_shared/protocols/documentation-governance.md",
-    "skills/_shared/protocols/ux-ui-production-pipeline.md"
+    "skills/_shared/protocols/ux-ui-production-pipeline.md",
+    "docs/adr/ADR-pi-worker-runtime.md",
+    "workflows/game-skill-evolution.md",
+    "skills/_shared/protocols/guardrail.md",
+    "skills/_shared/protocols/qa-test-protocol.md",
+    "skills/_shared/protocols/game-test-protocol.md",
+    "skills/memory-manager/SKILL.md",
+    "skills/_shared/protocols/mobile-monetization.md",
+    "docs/adr/ADR-010-runtime-lifecycle-guard.md"
   ],
   "adapters": {
     "git": true,
@@ -153,7 +249,29 @@
       "skills/game-designer/references/game-feel.md",
       "skills/_shared/protocols/game-evaluation-rubric.md",
       "skills/_shared/protocols/game-art-production-pipeline.md",
-      "skills/_shared/protocols/ux-ui-production-pipeline.md"
+      "skills/_shared/protocols/ux-ui-production-pipeline.md",
+      "docs/adr/ADR-pi-worker-runtime.md",
+      "docs/guides/game-vfx.md",
+      "workflows/game-skill-evolution.md",
+      "workflows/deep-research.md",
+      "skills/_shared/protocols/research-gate.md",
+      "skills/_shared/protocols/skill-specialization-contract.md",
+      "skills/_shared/protocols/guardrail.md",
+      "skills/_shared/protocols/qa-test-protocol.md",
+      "tests/game/fixtures/threejs-lifecycle/README.md",
+      "skills/game-designer/SKILL.md",
+      "skills/_shared/protocols/visual-grounding.md",
+      "docs/skill-catalog.md",
+      "skills/ui-designer/references/game-ui-kit.md",
+      "templates/game/ui-kit/README.md",
+      "tests/game/fixtures/phaser4-lifecycle/README.md",
+      "skills/memory-manager/SKILL.md",
+      "docs/adr/ADR-010-runtime-lifecycle-guard.md",
+      "skills/ui-designer/references/app-ui-ux-mindset.md",
+      "skills/ui-designer/references/evondevkit/workflows-u-v-l-d.md",
+      "skills/ui-designer/references/evondevkit/engineering-rules-t-i-r-m-w.md",
+      "skills/ui-designer/references/unslop/redline-passes-and-direction.md",
+      "skills/ui-designer/references/unslop/signs-tokens-and-visuals.md"
     ],
     "exclude": [
       "docs/archive/**",

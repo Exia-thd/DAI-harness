@@ -10,7 +10,7 @@ tags: [marketing, seo, content, launch, copywriting, analytics, growth, gtm, soc
 
 ## Packaged web-game domain route
 
-For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Contribute market/competition/player-context/positioning research at Concept and Systems Design under PM/game design. Campaign execution retains its existing GROW scope. Use the existing studio gates and shared profile/game delta; `forge mobile doctor` reports assumptions and unresolved native/store prerequisites.
+For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Contribute market/competition/player-context/positioning research at Concept and Systems Design under PM/game design. Campaign execution retains its existing GROW scope. Use the existing studio gates and shared profile/game delta; `dai mobile doctor` reports assumptions and unresolved native/store prerequisites.
 
 ## Scope, Verifiers, Hygiene & Gates
 - **Owns:** Market/competitor research, positioning, benefit-first copy, technical SEO/GEO metadata, launch plans, and privacy/consent-aware analytics event instrumentation.

@@ -118,6 +118,72 @@
         "tests/unit_tests/test_game_studio_pipeline.py",
         "tests/unit_tests/test_parallel_dispatch_runner.py"
       ]
+    },
+    {
+      "id": "token-efficiency-system1-routing",
+      "readme_heading": "Token Efficiency Engine & System-1 Routing (Jev Integration)",
+      "maturity": "experimental",
+      "placement": "core",
+      "evidence": [
+        "skills/_shared/protocols/tool-efficiency.md",
+        "scripts/runtime/local_routing.py",
+        "scripts/runtime/skill_routing.py",
+        "tests/unit_tests/test_local_routing.py",
+        "tests/unit_tests/test_jev_adapter.py"
+      ],
+      "verification_command": "pytest -q tests/unit_tests/test_jev_adapter.py",
+      "limitations": "Default routing now uses bounded local EN/VI rules and abstention, with no TypeSafe key, model download or cloud call. This is Jev-inspired routing, not the Jev model. Synthetic evaluation does not establish production accuracy or universal savings."
+    },
+    {
+      "id": "pi-worker-pilot",
+      "readme_heading": "Optional Pi Worker Pilot",
+      "maturity": "experimental",
+      "placement": "optional-pack",
+      "evidence": [
+        "docs/adr/ADR-pi-worker-runtime.md",
+        "integrations/pi/adapter.mjs",
+        "integrations/pi/adapter.test.mjs",
+        "integrations/pi/sdk.test.mjs",
+        "integrations/pi/harness.test.mjs",
+        "integrations/pi/host-adapter.mjs",
+        "integrations/pi/contracts.test.mjs",
+        "integrations/pi/budget.test.mjs",
+        "integrations/pi/release-gates.test.mjs",
+        "integrations/pi/canary-integration.test.mjs",
+        "integrations/pi/run-tests.mjs",
+        "integrations/pi/worker-runtime.mjs",
+        "integrations/pi/worker-runtime.test.mjs",
+        "integrations/pi/governor-process.test.mjs",
+        "tests/unit_tests/test_host_process_identity.py"
+      ],
+      "verification_command": "node integrations/pi/run-tests.mjs all",
+      "verification_prerequisites": [
+        "npm --prefix integrations/pi ci --ignore-scripts --no-audit --no-fund",
+        "npm run build",
+        "npm run build:cli"
+      ],
+      "limitations": "Opt-in public Pi CLI supports existing subscription or loopback provider, scoped file changes and immutable verifier IDs. Verification commands currently require macOS and a single process; Windows IPC and general npm/Unity builds are not supported. Shared admission governs cooperating Pi clients, not external IDEs. Subscription quota is not unlimited free inference; comparative benefit and broad production rollout remain separate gates."
+    },
+    {
+      "id": "skill-quality-engine",
+      "readme_heading": "Behavioral Skill Quality Engine",
+      "maturity": "experimental",
+      "placement": "core",
+      "evidence": [
+        "scripts/runtime/skill_quality.py",
+        "scripts/runtime/skill_metadata.py",
+        "scripts/runtime/context_packets.py",
+        "scripts/runtime/plan_runtime.py",
+        "evals/skills/README.md",
+        "evals/skills/debugger/scenarios.jsonl",
+        "tests/unit_tests/test_skill_quality.py",
+        "scripts/runtime/game_skill_eval.py",
+        "tests/unit_tests/test_game_skill_eval.py",
+        "tests/unit_tests/test_skill_metadata.py",
+        "tests/unit_tests/test_context_packets.py",
+        "tests/unit_tests/test_plan_runtime.py"
+      ],
+      "limitations": "Deterministic framework behavior and pressure fixtures are verified. Real-model baseline/current/candidate quality, token and latency gains require separate provider-specific evaluation and are not inferred from fixture tests. Application additionally requires an out-of-band trusted observed-run verifier and exact current target/variant freshness; standalone CLI declared metrics cannot apply candidates. Game-role corpora and repeated contract validators are not live agent evaluations and remain ineligible for promotion."
     }
   ],
   "optional_packs": [

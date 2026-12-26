@@ -100,6 +100,14 @@ dai validate --json                     # JSON output
 dai validate --report report.json       # Save report
 ```
 
+### Docs Hub
+
+```bash
+dai docs build . --strict                # Build static Docs Hub (markdown-it default, legacy fallback via DAIHARNESS_DOCS_MARKDOWN_ENGINE=legacy)
+dai docs gate . --worktree --json        # Validate Docs Hub continuity gate
+dai docs doctor . --strict --json        # Run Docs Hub diagnostics
+```
+
 ### Completion
 
 ```bash

@@ -60,6 +60,7 @@ export type SkillId =
   | 'unreal-engineer'
   | 'godot-engineer'
   | 'roblox-engineer'
+  | 'phaser4-engineer'
   | 'phaser3-engineer'
   | 'threejs-engineer'
   | 'level-designer'
@@ -108,6 +109,7 @@ export type PipelineMode =
 export interface ToolResult {
   content: Array<{ type: 'text'; text: string }>;
   isError?: boolean;
+  structuredContent?: Record<string, unknown>;
 }
 
 export interface ToolCall {
@@ -155,6 +157,8 @@ export interface Middleware {
 
 export interface MiddlewareConfig {
   session_deduplication?: {
+    /** Host-configured project root, never taken from model tool arguments. Defaults to process cwd. */
+    project_root?: string;
     enabled?: boolean;
     window_turns?: number;
     window_ms?: number;

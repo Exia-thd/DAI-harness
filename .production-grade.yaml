@@ -30,11 +30,11 @@ subagents:
     # frontmatter) plus a model alias that is passed only when the active
     # Agent tool schema advertises it; otherwise the parent model is inherited.
     tiers:
-      scout: { agent: "daiharness-scout", model: "haiku" }
-      builder: { agent: "daiharness-builder", model: "sonnet" }
-      expert: { agent: "daiharness-expert", model: "opus" }
-      planner: { agent: "daiharness-planner", model: "fable" }
-      reviewer: { agent: "daiharness-reviewer", model: "fable" }
+      scout: { agent: "daiharness-scout", model: "haiku", effort: "low" }
+      builder: { agent: "daiharness-builder", model: "sonnet", effort: "medium" }
+      expert: { agent: "daiharness-expert", model: "opus", effort: "high" }
+      planner: { agent: "daiharness-planner", model: "fable", effort: "high" }
+      reviewer: { agent: "daiharness-reviewer", model: "fable", effort: "high" }
 
 token_tracking:
   enabled: true

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "product": {
     "name": "DAI Harness",
-    "version": "8.7.0"
+    "version": "8.7.1"
   },
   "pipeline": {
     "phases": [
@@ -17,7 +17,7 @@
   "skills": {
     "root": "skills",
     "registry": "skills/skills-registry.yaml",
-    "canonicalCount": 90,
+    "canonicalCount": 91,
     "aliasCount": 2,
     "installedCount": 93,
     "excludedDirectories": [

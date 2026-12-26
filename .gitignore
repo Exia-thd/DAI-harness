@@ -65,7 +65,7 @@ mcp/.daiharness/
 
 # ─── Mutation-testing scratch ──────────────────────────────────────────────
 .stryker-tmp/
-mutants/
+/mutants/
 .mutmut-cache
 
 # ─── Editor / tool scratch ─────────────────────────────────────────────────
@@ -81,3 +81,33 @@ _local_tmp_edits/
 
 # Local memory store (binary, machine-specific)
 .memory/
+# Root-level SQLite database
+memory.db
+
+# Stryker & mutmut temporary directories
+.stryker-tmp/
+/reports/
+/mutants/
+.mutmut-cache
+.daiharness/mcp-manifest.json
+.antigravity/mcp-manifest.json
+ruff_errors.json
+
+# Runtime Lifecycle Guard — machine-local state and evidence artifacts.
+# These are generated per-run and per-machine; committing them would also
+# violate scripts/ci/verify-runtime-leases.sh, which asserts no runtime state
+# is tracked.
+.daiharness/runtime/
+.daiharness/verify/
+
+# Local editor & personal workspace metadata
+.obsidian/
+.qoder/
+.DS_Store
+
+# Agent session/runtime artifacts that must never be tracked
+.agent/state/
+.daiharness/recipes/
+.daiharness/marketing-insights.md
+.daiharness/goal-progress.md
+.daiharness/code-reviewer/review-report.md

@@ -1162,8 +1162,11 @@ def process_identity(candidate):
                     ),
                 ],
                 check=False, capture_output=True, text=True,
+                # A wedged WMI service makes Get-CimInstance block forever;
+                # an unknown owner is refused below rather than waited on.
+                timeout=60,
             )
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             return None, ""
         birth = probe.stdout.strip()
         if probe.returncode != 0 or not birth:
@@ -3521,6 +3524,31 @@ commit_runtime_transaction() {
         log_warn "Published successfully, but the setup lock could not be released cleanly"
     cleanup_owned_runtime_trash || log_warn "Deferred runtime trash cleanup until the next invocation"
 }
+stage_runtime_support() {
+    # The installed MCP must not depend on the original checkout or on the
+    # consumer project's Python modules. Copy the reviewed helpers it calls into
+    # owned staging; they are published and rolled back with the rest of the
+    # runtime.
+    local support_dir="$CANONICAL_STAGE_DIR/runtime-support/scripts/lite" support_file
+    mkdir -p "$support_dir"
+    for support_file in evidence_common.py pytest_receipts.py daiharness_pytest_receipt.py run_check.py verify_gate.py continuity_check.py windows_secure_io.py windows_job_supervisor.py pipeline_transition_gate.py policy-check.sh telemetry.sh; do
+        if [[ ! -f "$DAIHARNESS_DIR/scripts/lite/$support_file" ]] || [[ -L "$DAIHARNESS_DIR/scripts/lite/$support_file" ]]; then
+            log_error "Missing or unsafe required runtime support: $support_file"
+            return 1
+        fi
+        cp -p "$DAIHARNESS_DIR/scripts/lite/$support_file" "$support_dir/$support_file" || return 1
+    done
+    support_dir="$CANONICAL_STAGE_DIR/runtime-support/scripts/runtime"
+    mkdir -p "$support_dir"
+    for support_file in windows_job_client.py windows_security.py; do
+        if [[ ! -f "$DAIHARNESS_DIR/scripts/runtime/$support_file" ]] || [[ -L "$DAIHARNESS_DIR/scripts/runtime/$support_file" ]]; then
+            log_error "Missing or unsafe required runtime support: $support_file"
+            return 1
+        fi
+        cp -p "$DAIHARNESS_DIR/scripts/runtime/$support_file" "$support_dir/$support_file" || return 1
+    done
+}
+
 
 sync_canonical_server() {
     local src_dir="${DAIHARNESS_DIR}/mcp" canonical_parent
@@ -3596,6 +3624,8 @@ for path in source.iterdir():
         shutil.copy2(path, target, follow_symlinks=False)
 PYEOF
     fi
+
+    stage_runtime_support || return 1
 
     if [[ -d "$CANONICAL_SERVER_DIR/.daiharness" ]]; then
         cp -a "$CANONICAL_SERVER_DIR/.daiharness" "$CANONICAL_STAGE_DIR/"

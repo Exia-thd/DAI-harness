@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   LifecycleLeaseStore,
+  removeClosedLeaseFile,
   type ProcessIdentity,
   type ProcessInspector,
   type SignalSender,
@@ -47,9 +48,29 @@ function fixture() {
 describe('MCP lifecycle ownership lease', () => {
   it('refuses to signal an unowned process', async () => {
     const { store, signals } = fixture();
-    await expect(store.reap('missing', 'not-an-owner')).resolves.toBe('unowned');
+    await expect(store.reap('mcp-00000000000000000000000000000000', 'not-an-owner')).resolves.toBe(
+      'unowned',
+    );
     expect(signals).toEqual([]);
   });
+
+  it.each(['../escape', '../../etc/passwd', 'missing', 'mcp-admission'])(
+    'rejects invalid leaseId %j without creating lock files or deleting files (GR-10)',
+    async (badLeaseId) => {
+      const { root, store } = fixture();
+      const parentTarget = join(root, '..', 'escape.json');
+      const lockCheck = join(root, `${badLeaseId}.lock`);
+
+      await expect(store.reap(badLeaseId, 'owner')).rejects.toThrow('invalid_lease_id');
+      await expect(store.release(badLeaseId, 'owner', 1)).rejects.toThrow('invalid_lease_id');
+      await expect(store.handoff(badLeaseId, 'owner', 1, 'next')).rejects.toThrow(
+        'invalid_lease_id',
+      );
+      await expect(removeClosedLeaseFile(root, badLeaseId)).rejects.toThrow('invalid_lease_id');
+      expect(existsSync(lockCheck)).toBe(false);
+      expect(existsSync(parentTarget)).toBe(false);
+    },
+  );
 
   it('rechecks PID start identity immediately before signalling', async () => {
     const { store, signals, setIdentity } = fixture();

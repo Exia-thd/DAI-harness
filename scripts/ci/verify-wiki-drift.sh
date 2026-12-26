@@ -254,7 +254,7 @@ else
     if [ $TOTAL_ISSUES -gt 0 ]; then
         echo -e "${YELLOW}⚠️ WARNING: Phát hiện sự lệch tài liệu nhẹ (${DRIFT_PERCENT}%). AI vẫn tiếp tục nhưng sẽ ghi chú cảnh báo.${NC}"
     else
-        echo -e "${GREEN}✅ SAFE: Tài liệu của bạn nhất quán 100% với mã nguồn và không có mâu thuẫn chéo.${NC}"
+        echo -e "${GREEN}✅ SAFE: Không phát hiện vấn đề trong các kiểm tra tài liệu đã chạy; đây không phải xác nhận toàn bộ mã nguồn.${NC}"
     fi
     echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
     exit 0

@@ -2,7 +2,7 @@
 
 > **Central documentation index for DAI Harness**
 
-Welcome to DAI Harness — an adaptive orchestrator with 90 AI skills covering the full software development lifecycle.
+Welcome to DAI Harness — an adaptive orchestrator with 91 AI skills covering the full software development lifecycle.
 
 ## Quick Navigation
 
@@ -41,7 +41,7 @@ Welcome to DAI Harness — an adaptive orchestrator with 90 AI skills covering t
 
 | Feature | Description |
 |---------|-------------|
-| **Skill Health Check** | `bash scripts/skill-health.sh check` — validates all 90 canonical skills |
+| **Skill Health Check** | `bash scripts/skill-health.sh check` — validates all 91 canonical skills |
 | **Dependency Graph** | `bash scripts/dep-graph.sh` — detects cycles, generates DOT/Mermaid exports |
 | **Skill Versioning** | `bash scripts/skill-rollback.sh` — rollback skills to previous versions |
 | **Session Tracker** | `bash scripts/daiharness-session-tracker.sh` — tracks consecutive plan failures |
@@ -80,7 +80,7 @@ See the [Technical Writer skill](../skills/technical-writer/SKILL.md) for docume
 
 ## Version
 
-Current version: **8.7.0**
+Current version: **8.7.1**
 Last updated: 2026-07-09
 
 ---

@@ -1,8 +1,8 @@
 # DAI Harness
 
 <p>
-  <img src="https://img.shields.io/badge/version-8.7.0-blue.svg" alt="Version" />
-  <img src="https://img.shields.io/badge/skills-90-brightgreen.svg" alt="Skills" />
+  <img src="https://img.shields.io/badge/version-8.7.1-blue.svg" alt="Version" />
+  <img src="https://img.shields.io/badge/skills-91-brightgreen.svg" alt="Skills" />
 </p>
 
 **One sentence of intent → one shipped application, with the evidence to show it.**
@@ -312,7 +312,7 @@ DAI Harness adapts to the scale of your project, offering different tiers of aut
 
 | Level | Features | Setup Required | Best For |
 | --- | --- | --- | --- |
-| **Level 1**<br/>Zero Setup | Basic chat, 90 auto-activated skills | Just run your AI chat | Quick questions, single-file scripts |
+| **Level 1**<br/>Zero Setup | Basic chat, 91 auto-activated skills | Just run your AI chat | Quick questions, single-file scripts |
 | **Level 2**<br/>Code Intelligence | `dai_memory_impact`, `dai_memory_query`, `dai_memory_rename` | `python scripts/lite/dai_memory.py install` | Refactoring, code reviews, debugging |
 | **Level 3**<br/>Continuity + GraphRAG | Event-driven bounded checkpoints plus optional local retrieval context | Python 3.8+ | Long-running projects, complex domains |
 | **Level 4**<br/>Full Power | Parallel dispatch, multi-repo support, full pipeline orchestration | MCP Setup script | Team projects, end-to-end autonomous dev |

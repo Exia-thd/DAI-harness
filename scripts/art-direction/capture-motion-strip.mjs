@@ -29,6 +29,10 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Windows resolves `python3` to the Microsoft Store stub (exit 9009) unless a
+// real interpreter shadows it; `python` is the launcher name that works there.
+const PYTHON_BIN = process.env.DAIHARNESS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const SHOT_FILENAMES = Object.freeze({
   gameplay: 'gameplay-camera.png',
@@ -379,7 +383,7 @@ function runReadCheckForShots(opts, shots) {
     if (opts.regions) {
       rcArgs.push('--regions', opts.regions);
     }
-    const proc = spawnSync('python3', rcArgs, { encoding: 'utf-8', timeout: 60000 });
+    const proc = spawnSync(PYTHON_BIN, rcArgs, { encoding: 'utf-8', timeout: 60000 });
     // Exit 0 (PASS) and 1 (findings FAIL) both write outputs & JSON; exit >=2 is a hard/usage error.
     if (
       proc.error ||
@@ -478,7 +482,7 @@ async function run() {
   if (opts.stripOut) {
     const qcScript = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sprite-anim-qc.py');
     const proc = spawnSync(
-      'python3',
+      PYTHON_BIN,
       [
         qcScript,
         opts.outDir,

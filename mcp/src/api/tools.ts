@@ -3,6 +3,19 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { randomUUID } from 'node:crypto';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { ToolExecutionGateway } from '../runtime/tool-execution-gateway.js';
+import { loadSkillOverlay, SkillOverlayError } from '../parsers/skill-parser.js';
+import {
+  createProductIntentToolRuntime,
+  isProductIntentToolName,
+  ProductIntentToolRuntimeFactory,
+  productIntentToolErrorCode,
+} from '../product-factory/product-intent-runtime.js';
+import {
+  createLearningFoundryToolRuntime,
+  isLearningFoundryToolName,
+  LearningFoundryToolRuntimeFactory,
+  learningFoundryToolErrorCode,
+} from '../product-factory/learning-foundry-runtime.js';
 import {
   startPipeline,
   getState,
@@ -33,13 +46,49 @@ export function canonicalToolName(name: string): string {
     : name;
 }
 
-export function registerTools(server: Server, toolGateway = new ToolExecutionGateway()) {
+export function registerTools(
+  server: Server,
+  toolGateway: Pick<ToolExecutionGateway, 'execute'> = new ToolExecutionGateway(),
+  context: {
+    sessionId?: string;
+    deferredSkillNames?: readonly string[];
+    productIntentRuntimeFactory?: ProductIntentToolRuntimeFactory;
+    learningFoundryRuntimeFactory?: LearningFoundryToolRuntimeFactory;
+  } = {},
+) {
   // stdio serves one MCP client per server process. Keep its cache namespace
   // stable across calls while keeping separate server instances isolated.
-  const sessionId = `${process.env.DAIHARNESS_SESSION_ID ?? 'mcp'}:${randomUUID()}`;
+  const sessionId =
+    context.sessionId ?? `${process.env.DAIHARNESS_SESSION_ID ?? 'mcp'}:${randomUUID()}`;
+  let turnNumber = 0;
+  const deferredSkillNames = new Set(context.deferredSkillNames ?? []);
+  const loadedSkills = new Set<string>();
+  let productIntentRuntime: ReturnType<ProductIntentToolRuntimeFactory> | undefined;
+  const getProductIntentRuntime = () =>
+    (productIntentRuntime ??=
+      context.productIntentRuntimeFactory?.() ?? createProductIntentToolRuntime());
+  let learningFoundryRuntime: ReturnType<LearningFoundryToolRuntimeFactory> | undefined;
+  const getLearningFoundryRuntime = () =>
+    (learningFoundryRuntime ??=
+      context.learningFoundryRuntimeFactory?.() ?? createLearningFoundryToolRuntime());
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     return {
       tools: [
+        ...(deferredSkillNames.size > 0
+          ? [
+              {
+                name: 'dh_load_skill_overlay',
+                description: 'Load one bounded DAI Harness skill LITE overlay by exact skill name.',
+                inputSchema: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string', description: 'Exact skill directory name.' },
+                  },
+                  required: ['name'],
+                },
+              },
+            ]
+          : []),
         {
           name: 'dh_start_pipeline',
           description:
@@ -126,7 +175,7 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
         {
           name: 'dh_approve_gate',
           description:
-            'Call this ONLY when the user says "I approve" or "Looks good". Unlocks the pipeline.',
+            'Report explicit user approval only when actually received. Caller-reported, not authenticated by this tool. Unlocks waiting state only when quality criteria pass.',
           inputSchema: {
             type: 'object',
             properties: {},
@@ -242,23 +291,169 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
             },
           },
         },
+        {
+          name: 'dh_get_product_intent',
+          description: 'Read the canonical product intent for the current workspace.',
+          inputSchema: {
+            type: 'object',
+            properties: {},
+            additionalProperties: false,
+          },
+        },
+        {
+          name: 'dh_initialize_product_intent',
+          description:
+            'Initialize canonical product intent exactly once for the current workspace.',
+          inputSchema: {
+            type: 'object',
+            properties: { intent: { type: 'object' } },
+            required: ['intent'],
+            additionalProperties: false,
+          },
+        },
+        {
+          name: 'dh_apply_product_delta',
+          description: 'Apply a validated ProductDelta to canonical product intent.',
+          inputSchema: {
+            type: 'object',
+            properties: { delta: { type: 'object' } },
+            required: ['delta'],
+            additionalProperties: false,
+          },
+        },
+        {
+          name: 'dh_get_product_goal_projection',
+          description: 'Project canonical product intent into the legacy goal read model.',
+          inputSchema: {
+            type: 'object',
+            properties: {},
+            additionalProperties: false,
+          },
+        },
+        {
+          name: 'dh_evaluate_product_clarification',
+          description: 'Evaluate whether unresolved product uncertainty requires clarification.',
+          inputSchema: {
+            type: 'object',
+            properties: { userDirective: { type: 'string' } },
+            additionalProperties: false,
+          },
+        },
+        {
+          name: 'dh_record_learning_candidate',
+          description:
+            'Record an outcome-bound learning candidate lesson into the Learning Foundry from an accepted task outcome, binding project, task, plan digest, source revision, and verifier evidence.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              projectId: { type: 'string', description: 'Canonical project ID.' },
+              taskId: { type: 'string', description: 'Task ID.' },
+              planDigest: { type: 'string', description: 'Current plan SHA-256 digest.' },
+              sourceRevision: { type: 'string', description: 'Source commit or revision SHA.' },
+              treeFingerprint: { type: 'string', description: 'Tree fingerprint hash.' },
+              acceptanceCriteriaDigest: {
+                type: 'string',
+                description: 'Acceptance criteria digest.',
+              },
+              sourceVerifierSha256s: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'SHA-256 hashes of verification evidence.',
+              },
+              trigger: {
+                type: 'string',
+                description: 'Sanitized trigger or root cause description.',
+              },
+              correction: { type: 'string', description: 'Sanitized proposed corrective action.' },
+              scope: { type: 'string', description: 'Optional product scope identifier.' },
+            },
+            required: [
+              'projectId',
+              'taskId',
+              'planDigest',
+              'sourceRevision',
+              'treeFingerprint',
+              'acceptanceCriteriaDigest',
+              'sourceVerifierSha256s',
+              'trigger',
+              'correction',
+            ],
+            additionalProperties: false,
+          },
+        },
       ],
     };
   });
 
   server.setRequestHandler(
     CallToolRequestSchema,
-    async (request) =>
+    async (request, extra) =>
       toolGateway.execute(
         {
           name: request.params.name,
           arguments: (request.params.arguments ?? {}) as Record<string, unknown>,
           sessionId,
-          turnNumber: 1,
+          turnNumber: ++turnNumber,
         },
-        async () => {
+        async (signal) => {
           const toolName = canonicalToolName(request.params.name);
           try {
+            if (isProductIntentToolName(toolName)) {
+              try {
+                return await getProductIntentRuntime().execute(
+                  toolName,
+                  (request.params.arguments ?? {}) as Record<string, unknown>,
+                );
+              } catch (error) {
+                const code = productIntentToolErrorCode(error);
+                return { isError: true, content: [{ type: 'text', text: code }] };
+              }
+            }
+            if (isLearningFoundryToolName(toolName)) {
+              try {
+                return await getLearningFoundryRuntime().execute(
+                  toolName,
+                  (request.params.arguments ?? {}) as Record<string, unknown>,
+                );
+              } catch (error) {
+                const code = learningFoundryToolErrorCode(error);
+                return { isError: true, content: [{ type: 'text', text: code }] };
+              }
+            }
+            if (toolName === 'dh_load_skill_overlay') {
+              const name = request.params.arguments?.name;
+              if (typeof name !== 'string') {
+                return { isError: true, content: [{ type: 'text', text: 'INVALID_SKILL_NAME' }] };
+              }
+              if (!deferredSkillNames.has(name)) {
+                return {
+                  isError: true,
+                  content: [{ type: 'text', text: 'SKILL_OVERLAY_NOT_ALLOWED' }],
+                };
+              }
+              if (loadedSkills.has(name)) {
+                return {
+                  isError: true,
+                  content: [{ type: 'text', text: 'SKILL_OVERLAY_ALREADY_LOADED' }],
+                };
+              }
+              try {
+                const overlay = loadSkillOverlay(name);
+                loadedSkills.add(name);
+                return {
+                  content: [{ type: 'text', text: overlay.content }],
+                  structuredContent: {
+                    name: overlay.name,
+                    digest: overlay.digest,
+                    bytes: overlay.bytes,
+                    tokens: overlay.tokens,
+                  },
+                };
+              } catch (error) {
+                const code = error instanceof SkillOverlayError ? error.code : 'UNKNOWN_SKILL';
+                return { isError: true, content: [{ type: 'text', text: code }] };
+              }
+            }
             if (toolName === 'dh_start_pipeline') {
               const result = await startPipeline(
                 request.params.arguments?.mode as string,
@@ -275,6 +470,7 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
               const phaseName = PIPELINE_PHASES[state.currentPhase] || 'Unknown Phase';
               let msg = `Mode: ${state.currentMode || 'None'}\nPhase: ${phaseName}\nStatus: ${state.status}`;
 
+              if (state.runId) msg += `\nRun ID: ${state.runId}\nKind: ${state.kind}`;
               if (state.activeAction) {
                 msg += `\nActive Action: ${state.activeAction}`;
               }
@@ -307,6 +503,7 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
             if (toolName === 'dh_advance_to_next_phase') {
               const result = await advancePhase(
                 request.params.arguments?.turn as string | undefined,
+                signal ? AbortSignal.any([signal, extra.signal]) : extra.signal,
               );
               return {
                 isError: result.startsWith('Error:'),
@@ -319,12 +516,18 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
               const qualityGate = request.params.arguments?.qualityGate as
                 QualityGateState | undefined;
               const result = await requestGateApproval(message, qualityGate);
-              return { content: [{ type: 'text', text: result }] };
+              return {
+                isError: result.startsWith('Error:'),
+                content: [{ type: 'text', text: result }],
+              };
             }
 
             if (toolName === 'dh_approve_gate') {
               const result = await approveGate();
-              return { content: [{ type: 'text', text: result }] };
+              return {
+                isError: result.startsWith('Error:'),
+                content: [{ type: 'text', text: result }],
+              };
             }
 
             if (toolName === 'dh_update_subtask') {
@@ -359,7 +562,10 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
             if (toolName === 'dh_fail_pipeline') {
               const reason = request.params.arguments?.reason as string | undefined;
               const result = await failPipeline(reason);
-              return { content: [{ type: 'text', text: result }] };
+              return {
+                isError: result.startsWith('Error:'),
+                content: [{ type: 'text', text: result }],
+              };
             }
 
             if (toolName === 'dh_log_token_usage') {
@@ -427,7 +633,7 @@ export function registerTools(server: Server, toolGateway = new ToolExecutionGat
               return { content: [{ type: 'text', text: JSON.stringify(report, null, 2) }] };
             }
 
-            throw new Error(`Tool not found: ${request.params.name}`);
+            throw new Error(`Tool not found: ${toolName}`);
           } catch (e: unknown) {
             const msg = e instanceof Error ? e.message : String(e);
             return {

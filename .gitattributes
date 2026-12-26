@@ -29,6 +29,9 @@ src/codegraph/reference/snapshot/** text eol=lf
 templates/game/ui-kit/** -text
 tests/game/fixtures/phaser4-lifecycle/** -text
 tests/game/fixtures/threejs-lifecycle/** -text
+product-factory/baseline-evidence.v1.json -text
+tests/fixtures/product-factory/baseline-local-ci.json -text
+evals/keyless-routing/holdout.jsonl -text
 
 # Vendored third-party skill scripts stay byte-identical to upstream.
 skills/ui-ux-pro-max/scripts/** -whitespace

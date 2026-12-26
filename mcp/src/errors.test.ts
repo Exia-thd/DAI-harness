@@ -157,6 +157,7 @@ describe('isDaiHarnessError', () => {
     expect(isDaiHarnessError({ code: 'FW001', message: 'test' })).toBe(false);
     expect(isDaiHarnessError(null)).toBe(false);
     expect(isDaiHarnessError(undefined)).toBe(false);
+    expect(isDaiHarnessError(123)).toBe(false);
   });
 });
 

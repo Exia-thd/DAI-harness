@@ -1,14 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
+import { resolveChromiumFunctionalProfile } from './scripts/runtime/playwright_chromium.mjs';
+
+const chromiumProfile = resolveChromiumFunctionalProfile();
 
 export default defineConfig({
-  testDir: './__tests__',
+  testDir: './src/testing/e2e/tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: [['html', { outputFolder: '.playwright/reports' }]],
+  reporter: [['html', { outputFolder: '.playwright/reports', open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: process.env.BASE_URL || 'http://127.0.0.1:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -22,11 +25,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], ...chromiumProfile.playwrightProjectUse },
     },
     {
       name: 'Mobile Chrome',
-      use: { ...devices['Pixel 5'] },
+      use: { ...devices['Pixel 5'], ...chromiumProfile.playwrightProjectUse },
     },
     {
       name: 'Mobile Safari',

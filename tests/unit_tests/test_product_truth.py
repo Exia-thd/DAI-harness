@@ -72,6 +72,7 @@ def _fixture(tmp_path: Path) -> Path:
     )
     for name in ("alpha", "beta", "alias"):
         _write(tmp_path, f"skills/{name}/SKILL.md", f"# {name}\n")
+    _write(tmp_path, "kernel/INDEX.md", "# Skill Index\n")
     return tmp_path
 
 
@@ -116,6 +117,23 @@ def test_skill_inventory_drift_has_clear_error(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "installed skill count is 2; expected 3" in result.stdout
     assert "registry entries missing SKILL.md: beta" in result.stdout
+
+
+def test_duplicate_skill_registry_key_has_clear_error(tmp_path: Path) -> None:
+    root = _fixture(tmp_path)
+    registry = root / "skills/skills-registry.yaml"
+    registry.write_text(
+        registry.read_text().replace(
+            "  - name: alpha\n    type: canonical\n",
+            "  - name: alpha\n    type: canonical\n    type: alias\n",
+            1,
+        )
+    )
+
+    result = _run(root)
+
+    assert result.returncode == 1
+    assert "skills registry entry alpha contains duplicate key 'type'" in result.stdout
 
 
 def test_pipeline_drift_has_clear_error(tmp_path: Path) -> None:

@@ -1191,8 +1191,8 @@
     "lifecycle": "active",
     "health": "on_track",
     "phase": "SUSTAIN",
-    "summary": "Skills and the art-direction tooling now carry the December upstream content (OpenSpec adopt-upstream-dec-2026). Each upstream file was merged against the newest upstream version equal to the DAI file, so DAI edits survive; upstream's code-graph references now name the DAI memory code graph, and files describing DAI-owned systems kept their DAI text, as did files whose new text needs upstream features DAI never adopted or pins upstream's own model assignments. New art-direction scripts, their schemas and tests came with them, and the MCP guardrail now ignores an unexpanded ${workspaceFolder}. Upstream's routing-engine rewrite, its Windows host-runtime port and the runtime and security hardening were not part of this change. The stop gate scopes admission to the files a turn changed, on Windows too.",
-    "updated_at": "2026-12-19T01:28:10+07:00",
+    "summary": "The rest of the December upstream tree is now in DAI Harness (OpenSpec adopt-upstream-dec-tree and adopt-upstream-learning-loop): the Pi worker, the game-test runtime, the product factory and benchmark CLI, ECC replay and local routing, skill evaluation, the single-process policy gate, the instinct observer, context packets, research and handoff protocols, the durable trajectory ledger and the remaining CI verifiers, merged file by file with DAI names. The evidence gate core, memory layer, host runtime, hook installer and local CI stay DAI's own. Auto-bootstrap and plugin distribution (built on GitNexus upstream) and the mobile studio with its in-app purchase template were left out whole and wait for their own changes. Upstream tests that cannot run on Windows as written are baselined with a diagnosis; the bugs they exposed in DAI (UTF-8 subprocess transport, python3 on Windows, the unregistered pipeline skill, an unbounded WMI probe in the MCP installer) are fixed.",
+    "updated_at": "2026-12-26T16:23:23+07:00",
     "blockers": [],
     "risks": [
       {
@@ -1223,7 +1223,25 @@
       },
       {
         "id": "upstream-dec-runtime-hardening",
-        "title": "Port the December upstream runtime and security hardening (policy_gate.py single-process gate, escalate.sh credential allowlist and redaction, evidence split-index and stat-cache defenses, local-ci RECORD tamper detection, MCP containment) as its own change, against DAI's gate and escalation code.",
+        "title": "Port the remaining December upstream runtime and security hardening (escalate.sh credential allowlist and redaction, evidence split-index and stat-cache defenses, local-ci RECORD tamper detection, MCP containment) against DAI's gate and escalation code; the single-process policy gate is already in.",
+        "owner": "Runtime maintainers",
+        "due_date": null
+      },
+      {
+        "id": "windows-eval-process-reaping",
+        "title": "Reap a timed-out skill-evaluation runner's descendants on Windows (a job object, as upstream does), then drop the skill_eval_receipt and rf12 entries from tests/known_failures.txt.",
+        "owner": "Runtime maintainers",
+        "due_date": null
+      },
+      {
+        "id": "bootstrap-on-dai-memory",
+        "title": "Rebuild upstream's auto-bootstrap and plugin distribution on the DAI memory layer instead of a GitNexus index, then bring the plugin packages and the entry skill across.",
+        "owner": "Runtime maintainers",
+        "due_date": null
+      },
+      {
+        "id": "mobile-studio-port",
+        "title": "Port the mobile studio and its monetization template as a HARD/DEEP change with independent review, since it handles in-app purchase entitlements.",
         "owner": "Runtime maintainers",
         "due_date": null
       }

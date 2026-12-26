@@ -23,7 +23,7 @@ Adaptive meta-skill orchestrator for software/product delivery. It analyzes the 
 **All skills are bundled in this plugin. Single install, everything included.**
 
 ### ⚠️ MANDATORY: Pipeline State Management (MCP Tools)
-If you are running in an environment with the DAI Harness MCP Server connected, YOU MUST explicitly manage the pipeline state using the exposed `fw_*` tools. This ensures any connected IDE or Dashboard accurately tracks your progress.
+If you are running in an environment with the DAI Harness MCP Server connected, YOU MUST explicitly manage the pipeline state using the exposed `dh_*` tools. This ensures any connected IDE or Dashboard accurately tracks your progress.
 1. For substantial tracked work, call `dh_start_pipeline` when starting a new goal/session.
 2. Advance state only through phases the work actually enters; compressed `QUICK` work does not need artificial phase transitions.
 3. Use `dh_request_gate_approval` only for an actual human-approval contract, not merely because a phase exists.
@@ -165,7 +165,7 @@ Use `skills/_shared/protocols/plan-quality-loop.md` proportionally: `QUICK` work
 
 ## Webhook State & Telemetry Protocol
 
-When telemetry hooks are enabled, read `skills/_shared/protocols/webhook-telemetry-protocol.md` and report state/token updates via `DAIHARNESS_WEBHOOK_URL/api/v1/telemetry` and `/api/v1/state` (or MCP `fw_*` tools); OSC sequences are deprecated.
+When telemetry hooks are enabled, read `skills/_shared/protocols/webhook-telemetry-protocol.md` and report state/token updates via `DAIHARNESS_WEBHOOK_URL/api/v1/telemetry` and `/api/v1/state` (or MCP `dh_*` tools); OSC sequences are deprecated.
 
 ### Evidence-Driven Recovery
 

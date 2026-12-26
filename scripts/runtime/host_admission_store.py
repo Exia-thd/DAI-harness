@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import sqlite3
 import stat
+import sys
 import time
 
 from host_resources import MIB, inspect_process, memory_snapshot
@@ -21,6 +22,44 @@ MAX_PER_PROJECT = 32
 
 class AdmissionError(RuntimeError):
     """Stable public diagnostic code."""
+
+
+def _canonicalize_macos_system_alias(path: Path) -> Path:
+    """Canonicalize macOS OS-level /tmp -> /private/tmp and /var -> /private/var prefixes.
+
+    Only the leading system alias component is rewritten when it genuinely
+    points to /private/<name>; any user-created symlink underneath remains
+    lexical and is still rejected by _redirected_path.
+    """
+    absolute = path.absolute()
+    if sys.platform != "darwin":
+        return absolute
+    parts = absolute.parts
+    if len(parts) >= 2 and parts[0] == "/" and parts[1] in {"tmp", "var"}:
+        alias_root = Path("/", parts[1])
+        expected_target = Path("/private", parts[1])
+        try:
+            if alias_root.is_symlink() and alias_root.resolve() == expected_target:
+                return Path("/private", *parts[1:])
+        except OSError:
+            return absolute
+    return absolute
+
+
+def _redirected_path(path: Path) -> bool:
+    """Inspect lexical components before mkdir/resolve can follow redirection."""
+    path = _canonicalize_macos_system_alias(path)
+    for component in [*reversed(path.parents), path]:
+        try:
+            info = component.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0)
+            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+        ):
+            return True
+    return False
 
 
 class AdmissionStore:
@@ -38,7 +77,7 @@ class AdmissionStore:
             if home is not None
             else Path.home() / ".daiharness/runtime/admission"
         )
-        if path.is_symlink():
+        if _redirected_path(path):
             raise AdmissionError("unsafe-state-directory")
         # The uid and mode tests below are vacuous on Windows, and this home is
         # redirectable by argument and by DAIHARNESS_ADMISSION_HOME, so
@@ -48,7 +87,7 @@ class AdmissionStore:
             raise AdmissionError("unsafe-state-directory")
         path.mkdir(parents=True, mode=0o700, exist_ok=True)
         info = path.lstat()
-        if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        if not stat.S_ISDIR(info.st_mode) or _redirected_path(path):
             raise AdmissionError("unsafe-state-directory")
         if hasattr(os, "getuid") and (
             info.st_uid != os.getuid() or info.st_mode & 0o077

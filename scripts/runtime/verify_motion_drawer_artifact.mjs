@@ -935,3 +935,16 @@ if (process.argv[1] && resolve(process.argv[1]) === SELF_PATH) {
     process.exitCode = 1;
   });
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === SELF_PATH) {
+  main().catch((err) => {
+    console.error(
+      JSON.stringify({
+        passed: false,
+        failedCheck: "unhandled_error",
+        error: String(err?.message ?? err),
+      }),
+    );
+    process.exitCode = 1;
+  });
+}

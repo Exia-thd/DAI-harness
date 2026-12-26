@@ -38,33 +38,48 @@ def get_remaining_skills(skills_dir: str) -> List[str]:
     return sorted(skills)
 
 
-def query_notebooklm(skill_name: str) -> str:
-    """Query NotebookLM CLI to research and generate the LITE.md content"""
-    prompt = (
-        f"You are a DAI Harness Skill Distiller. The user is upgrading the '{skill_name}' skill to DAI Harness Lite (Stage E3 overlay).\n"
-        f"Research the '{skill_name}' specialty in the notebook. Distill the senior domain expertise into a minimal LITE.md under 200 lines.\n"
-        f"ARCHITECTURE BOUNDARY: the DAI Harness pipeline already owns outcome/scope consulting, cross-domain hidden-risk scanning, generic research/instruction-boundary safety, VERIFY/AUDIT/LEARN, and generic visual-basis gating. Assume the skill receives PIPELINE_CONTEXT. Do NOT duplicate those generic operating loops.\n"
-        f"The overlay must expose specialist depth: domain authority/inputs, real discipline heuristics, domain artifacts, domain failure modes, domain verifiers, and handoff/cross-domain DOMAIN_FINDING behavior. If text could be pasted unchanged into an unrelated skill, it is too generic.\n"
-        f"The output must strictly follow the DAI Harness Lite markdown template:\n\n"
+def build_lite_template(skill_name: str) -> str:
+    """Return the compact LITE v2 overlay markdown template for a skill."""
+    title = skill_name.replace("-", " ").title()
+    return (
         f"---\n"
         f"name: {skill_name}\n"
-        f'description: "<brief description of what the skill does>. Use when the user requests <list of triggers/scenarios where this skill should activate>."\n'
+        f'description: "Use when <trigger conditions only; <= 280 chars; no workflow steps>."\n'
         f"version: 1.0.0\n"
         f"---\n\n"
-        f"# {skill_name.replace('-', ' ').title()} (LITE)\n\n"
-        f"## SOLVE Step 2: GROUND ({skill_name.replace('-', ' ').title()} Domain Slots)\n"
-        f"| Assumption | Check command / file read | Result | VERIFIED? |\n"
+        f"# {title} (LITE)\n\n"
+        f"## SOLVE Step 2: GROUND ({title} Domain Slots)\n"
+        f"| Assumption | Check command / file read | Result | Script-produced evidence |\n"
         f"|---|---|---|---|\n"
-        f"<3-6 specialist input/grounding checks unique to this domain; consume PIPELINE_CONTEXT rather than recreating it>\n\n"
-        f"## SOLVE Step 3: DECOMPOSE ({skill_name.replace('-', ' ').title()} Domain Slots)\n"
+        f"| <Domain assumption> | <Deterministic check command or file read> | ... | <Observed command output or artifact path> |\n\n"
+        f"## SOLVE Step 3: DECOMPOSE ({title} Domain Slots)\n"
         f"Format: `n. ACTION | TARGET | CHECK`\n"
         f"<3-7 specialist action templates using real domain vocabulary, artifacts and verifiers>\n\n"
         f"## Domain Failure Modes\n"
         f"<4-8 mistakes a non-specialist or weak model commonly misses in this discipline, with evidence/sign and correction>\n\n"
         f"## Domain Handoff\n"
-        f"<what this skill hands downstream; scope-changing/cross-domain facts return to the pipeline as DOMAIN_FINDING>\n\n"
+        f"<what this skill hands downstream; scope-changing/cross-domain facts return to the pipeline as DOMAIN_FINDING>"
+    )
+
+
+def build_upgrade_prompt(skill_name: str) -> str:
+    """Build the NotebookLM distillation prompt aligned with the compact LITE v2 contract."""
+    template = build_lite_template(skill_name)
+    return (
+        f"You are a DAI Harness Skill Distiller. The user is upgrading the '{skill_name}' skill to DAI Harness Lite (Stage E3 overlay).\n"
+        f"Research the '{skill_name}' specialty in the notebook. Distill the senior domain expertise into a compact LITE.md under 6144 bytes (target <= 150 lines).\n"
+        f"ARCHITECTURE BOUNDARY: the DAI Harness pipeline already owns outcome/scope consulting, cross-domain hidden-risk scanning, generic research/instruction-boundary safety, VERIFY/AUDIT/LEARN, and generic visual-basis gating. Assume the skill receives PIPELINE_CONTEXT. Do NOT duplicate those generic operating loops.\n"
+        f"The overlay must expose specialist depth: domain authority/inputs, real discipline heuristics, domain artifacts, domain failure modes, domain verifiers, and handoff/cross-domain DOMAIN_FINDING behavior. If text could be pasted unchanged into an unrelated skill, it is too generic.\n"
+        f"CONTRACT RULES: use 'Script-produced evidence' in the GROUND table with '...' in Result (never self-attested Y/N columns); never embed Claude-only !`cat ...` macros or host-specific tool names (notify_user, write_to_file, task_boundary, replace_file_content); ensure all backticks are balanced and no sentence is truncated.\n"
+        f"The output must strictly follow the DAI Harness Lite markdown template:\n\n"
+        f"{template}\n\n"
         f"Ensure the output is clean Markdown starting with the '---' block. Do not add any conversational text or commentary outside the markdown."
     )
+
+
+def query_notebooklm(skill_name: str) -> str:
+    """Query NotebookLM CLI to research and generate the LITE.md content"""
+    prompt = build_upgrade_prompt(skill_name)
 
     cmd = ["nlm", "notebook", "query", NOTEBOOK_ID, prompt]
     log_info(f"Running NotebookLM query for skill '{skill_name}'...")
@@ -102,6 +117,63 @@ def parse_markdown(raw_output: str) -> str:
     return content
 
 
+def _extract_frontmatter_fields(content: str, fallback_name: str) -> tuple[str, str]:
+    """Extract name and description from YAML frontmatter without external deps."""
+    fm_match = re.match(r"^---\s*\n(.*?)\n---\s*\n", content, re.DOTALL)
+    if not fm_match:
+        return fallback_name, ""
+
+    lines = fm_match.group(1).splitlines()
+    name = fallback_name
+    desc = ""
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("name:"):
+            raw_name = line.split(":", 1)[1].strip().strip("\"'")
+            if raw_name:
+                name = raw_name
+            i += 1
+            continue
+        if line.startswith("description:"):
+            raw_val = line.split(":", 1)[1].strip()
+            if raw_val in {">", "|", ">-", "|-"}:
+                block_lines = []
+                i += 1
+                while i < len(lines):
+                    nxt = lines[i]
+                    if nxt.strip() == "":
+                        i += 1
+                        continue
+                    if nxt.startswith((" ", "\t")):
+                        block_lines.append(nxt.strip())
+                        i += 1
+                    else:
+                        break
+                desc = " ".join(block_lines).strip()
+                continue
+            desc = raw_val.strip("\"'")
+        i += 1
+    return name, desc
+
+
+def _normalize_trigger(desc: str) -> str:
+    """Derive a clean, untruncated trigger phrase from a skill description."""
+    triggers = re.sub(r"\s+", " ", desc).strip()
+    if "Use when" in triggers:
+        triggers = triggers.split("Use when", 1)[1].strip()
+        triggers = re.sub(
+            r"^(?:the user\s+)?(?:requests|reports|asks(?:\s+(?:to|for))?)\s+",
+            "",
+            triggers,
+            flags=re.IGNORECASE,
+        ).strip()
+    triggers = triggers.rstrip(".")
+    if triggers:
+        triggers = triggers[0].upper() + triggers[1:]
+    return triggers
+
+
 def update_index(skills_dir: str, index_path: str):
     """Regenerate kernel/INDEX.md dynamically by scanning all LITE.md files"""
     log_info("Regenerating Skill Index (kernel/INDEX.md)...")
@@ -113,38 +185,16 @@ def update_index(skills_dir: str, index_path: str):
         if entry.is_dir() and entry.name not in exclude:
             lite_path = os.path.join(entry.path, "LITE.md")
             if os.path.exists(lite_path):
-                # Read frontmatter to get description and triggers
                 try:
-                    with open(lite_path, "r") as f:
+                    with open(lite_path, "r", encoding="utf-8") as f:
                         content = f.read()
 
-                    fm_match = re.match(r"^---\s*\n(.*?)\n---\s*\n", content, re.DOTALL)
-                    if fm_match:
-                        fm_text = fm_match.group(1)
-                        name_match = re.search(r"^name:\s*(.+)$", fm_text, re.MULTILINE)
-                        desc_match = re.search(
-                            r"^description:\s*[\"']?(.+?)[\"']?$", fm_text, re.MULTILINE
-                        )
-
-                        name = name_match.group(1).strip() if name_match else entry.name
-                        desc = desc_match.group(1).strip() if desc_match else ""
-
-                        # Extract triggers (everything after "Use when...")
-                        triggers = desc
-                        if "Use when" in desc:
-                            triggers = desc.split("Use when", 1)[1].strip()
-                            triggers = (
-                                triggers.lstrip("the user requests")
-                                .lstrip("the user reports")
-                                .lstrip(" ")
-                                .strip(".")
-                            )
-                            triggers = triggers[0].upper() + triggers[1:]
-
-                        rel_path = f"skills/{entry.name}/LITE.md"
-                        skills_data.append(
-                            {"name": name, "triggers": triggers, "path": rel_path}
-                        )
+                    name, desc = _extract_frontmatter_fields(content, entry.name)
+                    triggers = _normalize_trigger(desc)
+                    rel_path = f"skills/{entry.name}/LITE.md"
+                    skills_data.append(
+                        {"name": name, "triggers": triggers, "path": rel_path}
+                    )
                 except Exception as e:
                     log_warning(f"Failed to parse LITE.md in {entry.name}: {e}")
 
@@ -157,11 +207,12 @@ def update_index(skills_dir: str, index_path: str):
     ]
 
     for skill in skills_data:
+        safe_trigger = skill["triggers"].replace("|", "\\|")
         lines.append(
-            f"| **{skill['name']}** | {skill['triggers']} | [{skill['path']}](../{skill['path']}) |\n"
+            f"| **{skill['name']}** | {safe_trigger} | [{skill['path']}](../{skill['path']}) |\n"
         )
 
-    with open(index_path, "w") as f:
+    with open(index_path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 
     log_success(
@@ -180,12 +231,21 @@ def main():
     parser.add_argument(
         "--skill", type=str, help="Process a single specific skill only"
     )
+    parser.add_argument(
+        "--index-only",
+        action="store_true",
+        help="Only regenerate kernel/INDEX.md from existing skills/*/LITE.md files",
+    )
     args = parser.parse_args()
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.abspath(os.path.join(script_dir, "..", ".."))
     skills_dir = os.path.join(repo_root, "skills")
     index_path = os.path.join(repo_root, "kernel", "INDEX.md")
+
+    if args.index_only:
+        update_index(skills_dir, index_path)
+        sys.exit(0)
 
     # 1. Single skill mode
     if args.skill:
@@ -216,28 +276,33 @@ def main():
             continue
 
         clean_markdown = parse_markdown(raw_markdown)
-        skill_path = os.path.join(skills_dir, skill)
-        os.makedirs(skill_path, exist_ok=True)
-        lite_path = os.path.join(skill_path, "LITE.md")
-
-        with open(lite_path, "w") as f:
+        candidate_dir = os.path.join(
+            repo_root, ".daiharness", "runtime", "skill-candidates", skill
+        )
+        os.makedirs(candidate_dir, exist_ok=True)
+        candidate_path = os.path.join(candidate_dir, "LITE.md")
+        with open(candidate_path, "w") as f:
             f.write(clean_markdown + "\n")
 
-        log_success(f"Successfully wrote LITE.md for '{skill}'")
+        log_success(f"Staged candidate for '{skill}' at {candidate_path}")
+        log_info(
+            "Canonical skill/index remain unchanged. Evaluate baseline/current/candidate "
+            "with scripts/runtime/skill_quality.py, then use its 'promote' command with "
+            "the SHA-bound promotion report."
+        )
         processed_count += 1
 
-    # 2. Update Skill Index and Sync Kernel
-    if processed_count > 0 or not args.skill:
+    # Candidate generation is deliberately separate from promotion. Never update
+    # kernel/INDEX.md or shared skill files until behavioral evidence approves the
+    # exact candidate bytes.
+    if processed_count > 0:
+        log_success(
+            f"Batch completed. Staged {processed_count} candidate skill(s); 0 promoted."
+        )
+    elif not args.skill:
         update_index(skills_dir, index_path)
 
-        # Run sync-kernel script
-        sync_script = os.path.join(script_dir, "sync-kernel.sh")
-        if os.path.exists(sync_script):
-            log_info("Running kernel synchronization...")
-            subprocess.run(["bash", sync_script])
-            log_success("Kernel synchronization complete")
-
-    log_success(f"Batch completed. Processed {processed_count} skills.")
+    log_success("Skill promotion remains evidence-gated.")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ tags: [level-design, encounters, pacing, blockout, environmental-storytelling, w
 
 ## Packaged web-game domain route
 
-For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own introduce/practice/demonstrate, failure/retry/leave and reward-source/sink interactions; use actual genre mechanics rather than geometry/timing defaults. Use the existing studio gates and shared profile/game delta; `forge mobile doctor` reports assumptions and unresolved native/store prerequisites.
+For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own introduce/practice/demonstrate, failure/retry/leave and reward-source/sink interactions; use actual genre mechanics rather than geometry/timing defaults. Use the existing studio gates and shared profile/game delta; `dai mobile doctor` reports assumptions and unresolved native/store prerequisites.
 
 ## Scope, Verifiers & Conditional References
 - **Owns:** Spatial layout, blockout metrics (`blockout-specs/metrics.md`), pacing curves, encounter placement, sightline wayfinding, navigation/camera containment, and greybox playtest evidence (`greybox-capture` + `playtest-note`).

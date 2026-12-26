@@ -18,6 +18,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,24 @@ def file_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _replace_with_retry(source: Path, target: Path) -> None:
+    """os.replace, retried briefly where Windows reports a transient lock.
+
+    A scanner or indexer that opens the file just written makes the next
+    replace fail with PermissionError for a few milliseconds. Other platforms
+    and other errors fail at once.
+    """
+    deadline = time.monotonic() + 2.0
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.025)
+
+
 def atomic_write_json(path: Path, value: dict[str, Any]) -> None:
     temporary: Path | None = None
     try:
@@ -87,7 +106,7 @@ def atomic_write_json(path: Path, value: dict[str, Any]) -> None:
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        _replace_with_retry(temporary, path)
     except (OSError, UnicodeError, ValueError, RecursionError) as error:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

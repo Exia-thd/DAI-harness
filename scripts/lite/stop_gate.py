@@ -729,13 +729,19 @@ def _validator_once(root: Path, payload: dict[str, Any]) -> tuple[bool, str]:
         **os.environ,
         "DAIHARNESS_WORKSPACE": str(root),
         "DAIHARNESS_TURN": str(payload.get("turn", "")),
+        # The payload carries the reply text verbatim. Pin the child's stdio to
+        # UTF-8 so a legacy parent code page (cp1252) cannot reject or alter
+        # Vietnamese or other non-Latin-1 characters on the way through.
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1",
     }
     result = subprocess.run(
         [sys.executable, str(validator), "--runtime"],
         cwd=root,
         env=environment,
         input=json.dumps(payload, ensure_ascii=False),
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         timeout=float(os.environ.get("DAIHARNESS_STOP_VALIDATION_TIMEOUT", "320")),
         check=False,

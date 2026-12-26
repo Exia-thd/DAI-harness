@@ -970,6 +970,9 @@ class LocalCI:
         cli_vitest = self._node_module_file("cli", "vitest/vitest.mjs")
         assert mcp_tsc and cli_tsc and mcp_vitest and cli_vitest
         self.run("mcp-typecheck", [mcp_tsc, "--noEmit"], cwd=ROOT / "mcp")
+        # The MCP stdio and end-to-end tests run the emitted server, so the
+        # build must exist and match the checked source before mcp-tests runs.
+        self.run("mcp-emit", [mcp_tsc, "--noCheck"], cwd=ROOT / "mcp")
         self.run("cli-typecheck", [cli_tsc, "--noEmit"], cwd=ROOT / "src" / "cli")
         self.run("cli-build", [self.npm, "run", "build:cli"])
         self.run(
@@ -1053,7 +1056,12 @@ class LocalCI:
             # instead -- recorded as `snapshot-mount-node-modules` -- is the
             # structural repair and would bring the suite back under 2700s on its
             # own. Until then the budget has to cover what the suite costs.
-            timeout=3600,
+            #
+            # 2026-12-20: the December upstream port took the suite to 1,866
+            # tests. A sequential run with nothing else on the box cost
+            # **3894s** once one hung WMI query was taken out, and 3600s
+            # killed the gate run that followed. 5400s is 39% over that.
+            timeout=5400,
         )
 
     def commit_message(self, message_file: str) -> None:

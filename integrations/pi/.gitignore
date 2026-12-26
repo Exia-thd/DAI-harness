@@ -1,0 +1,5 @@
+# Legacy test invocations emitted canonical audit streams here. New invocations
+# run from the root; retain local audit history without publishing it as source.
+/.daiharness/verification-events.jsonl
+/.daiharness/quality-gate-events.jsonl
+/.daiharness/audit/

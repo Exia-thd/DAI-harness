@@ -110,6 +110,9 @@ _file_action() {
   local file="${1#./}"
   if git rev-parse --is-inside-work-tree &>/dev/null 2>&1; then
     if ! git rev-parse HEAD &>/dev/null 2>&1; then
+      if [[ -f "$file" && -s "$file" && -n "$(_protected_reason "$file")" ]]; then
+        echo "MODIFY"; return
+      fi
       echo "CREATE"; return
     fi
     local in_head=0 on_disk=0
@@ -121,6 +124,9 @@ _file_action() {
       # May be tracked in index (staged new file)
       if git ls-files --error-unmatch "$file" &>/dev/null 2>&1; then
         [[ $on_disk -eq 1 ]] && echo "MODIFY" || echo "DELETE"
+      elif [[ $on_disk -eq 1 && -s "$file" && -n "$(_protected_reason "$file")" ]]; then
+        # Existing non-empty protected secret/key file on disk (even untracked or gitignored)
+        echo "MODIFY"
       else
         echo "CREATE"
       fi

@@ -7,7 +7,15 @@ Tests property invariants on TokenAnalyzer cost calculations.
 import pytest
 import importlib.util
 from pathlib import Path
-from hypothesis import given, strategies as st, settings
+from hypothesis import HealthCheck, given, strategies as st, settings
+
+# These properties are about cost arithmetic, not speed. One 1.3s stall while
+# drawing an integer failed a whole gate run through the too_slow health check;
+# the 200ms per-example deadline is exposed to the same stalls.
+settings.register_profile(
+    "untimed", deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+settings.load_profile("untimed")
 
 # Load token-analyzer.py dynamically
 _test_file = Path(__file__).resolve()

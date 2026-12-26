@@ -1,7 +1,7 @@
 {
   "name": "dai-harness",
-  "version": "8.7.0",
-  "description": "Adaptive AI Orchestrator — 90 skills, 24 modes. SaaS, game dev, XR, AI/ML, data engineering. Pipeline: INTERPRET → DEFINE → BUILD → HARDEN → SHIP → SUSTAIN",
+  "version": "8.7.1",
+  "description": "Adaptive AI Orchestrator — 91 skills, 24 modes. SaaS, game dev, XR, AI/ML, data engineering. Pipeline: INTERPRET → DEFINE → BUILD → HARDEN → SHIP → SUSTAIN",
   "private": true,
   "engines": {
     "node": ">=22.0.0"
@@ -18,10 +18,21 @@
     "build:cli": "npm run build --workspace src/cli",
     "dev:cli": "cd src/cli && npm run dev",
     "typecheck:cli": "cd src/cli && npx tsc --noEmit",
+    "build:observer": "npx tsup .daiharness/instincts/observer.ts --format esm --out-dir .daiharness/instincts",
+    "check:observer": "node scripts/ci/verify-observer.mjs",
+    "bench:ecc": "node evals/ecc/run.mjs",
+    "verify:ecc": "bash scripts/ci/verify-ecc-evidence.sh",
     "ci:docs": "npm run typecheck:cli && npm run build:cli && node src/cli/dist/index.js docs gate . --worktree --json && npm test --workspace src/cli -- --run docs && python3 -m pytest -q tests/unit_tests/test_docs_manifest_schema.py tests/unit_tests/test_docs_project_state_schema.py",
     "test:golden": "node tests/golden/dai-init-onboard.test.mjs",
+    "test:e2e": "npx playwright test --project=chromium",
+    "test:e2e:install": "npx playwright install chromium",
     "verify:product-truth": "python3 scripts/ci/verify-product-truth.py",
-    "verify:roadmap": "python3 scripts/ci/verify-roadmap-completion.py",
+    "verify:slop": "python3 scripts/ci/slop-check.py",
+    "verify:roadmap": "node scripts/ci/local-ci.mjs roadmap",
+    "verify:product-factory": "node scripts/ci/local-ci.mjs product-factory",
+    "verify:platform": "node scripts/ci/local-ci.mjs platform",
+    "verify:plugins": "python3 scripts/ci/verify-plugin-distribution.py --install",
+    "verify:web-reference": "npm --prefix mcp run build && npm --prefix product-factory/web-reference test",
     "ci:bootstrap": "node scripts/ci/local-ci.mjs bootstrap",
     "ci:local": "node scripts/ci/local-ci.mjs all",
     "ci:quick": "node scripts/ci/local-ci.mjs quick",
@@ -34,9 +45,10 @@
     "ci:schedule:uninstall": "node scripts/ci/local-scheduler.mjs uninstall"
   },
   "devDependencies": {
+    "@playwright/test": "1.60.0",
     "handlebars": "^4.7.8",
     "husky": "^9.1.7",
-    "js-yaml": "^4.2.0",
+    "js-yaml": "4.3.2",
     "lint-staged": "^15.4.3",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3"
@@ -47,7 +59,10 @@
   },
   "overrides": {
     "@hono/node-server": "2.0.12",
-    "fast-uri": "3.1.5"
+    "hono": "4.13.8",
+    "js-yaml": "4.3.2",
+    "fast-uri": "3.1.7",
+    "qs": "6.16.0"
   },
   "lint-staged": {
     "mcp/src/**/*.ts": [

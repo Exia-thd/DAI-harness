@@ -1,6 +1,6 @@
 # DAI Harness — System Architecture
 
-> **Version:** 8.7.0 · **Last Updated:** 2026-08-23
+> **Version:** 8.7.1 · **Last Updated:** 2026-08-23
 >
 > This document describes the canonical 5-layer architecture of DAI Harness. For product-level context, see [Product Overview](product-overview.md).
 
@@ -254,6 +254,14 @@ At boot, the kernel uses a compact 6-row routing table to avoid loading the full
 
 `kernel/INDEX.md` is loaded on-demand only when no compact match applies.
 
+Mode routing also applies an estimated startup context budget to ordered
+`LITE.md` overlays. Skills that do not fit remain a name-only deferred
+inventory. The canonical MCP server lists skill metadata without reading full
+`SKILL.md` bodies and exposes `dh_load_skill_overlay` for one exact, contained,
+size-bounded `LITE.md`. The Lite agent loop publishes the qualified loader name
+only for the current deferred set and blocks unlisted or repeated loads, so
+specialist context is paid for only when the running task materially needs it.
+
 ---
 
 ## Layer 4: Controls
@@ -299,6 +307,8 @@ Key middleware behaviors:
 
 ### Continuity and Optional Memory
 
+Optional memory is provided by the DAI memory layer (see [DAI memory — Code Intelligence](#dai-memory--code-intelligence) and `docs/guides/dai-memory.md`). It stays context-only: the continuity checkpoint, not memory, carries project truth.
+
 <section class="architecture-diagram architecture-fluxmem" aria-labelledby="diagram-fluxmem-title">
   <details class="diagram-description">
     <summary id="diagram-fluxmem-title">Continuity and Optional Retrieval Memory</summary>
@@ -312,6 +322,7 @@ Key middleware behaviors:
         <li>Project + session + turn + monotonic sequence</li>
         <li>Exact tree, ledger offset/head, prior checkpoint hash</li>
         <li>Objective, acceptance IDs, verified fact bindings, next action</li>
+        <li>Semantic boundary plus bounded step/tool continuation budget</li>
       </ul>
     </article>
     <article class="fluxmem-panel">
@@ -319,6 +330,7 @@ Key middleware behaviors:
       <ul>
         <li>Scope or durable decision changes</li>
         <li>Material verifier results</li>
+        <li>Before model work, before effects, and after tool steps</li>
         <li>Supported pre-compaction event or handoff</li>
         <li>STUCK/block or terminal boundary</li>
       </ul>
@@ -328,7 +340,9 @@ Key middleware behaviors:
       <ul>
         <li>Verify checksum/hash chain and expiry</li>
         <li>Require exact workspace, session, tree, and ledger head</li>
+        <li>Bind trajectory tip/capability and advance writer epoch exactly once</li>
         <li>Corrupt/mismatched state &rarr; explicit fresh start</li>
+        <li>Replay, expiry, budget overrun, active work, or pending disposer &rarr; reject</li>
         <li>Always re-ground against current workspace/runtime</li>
       </ul>
     </article>
@@ -360,6 +374,11 @@ Key middleware behaviors:
 
 The runtime layer provides the infrastructure that skills, protocols, and the kernel operate on.
 
+Cooperating finite builds reuse the host admission authority and add owned
+scratch/output lifecycles with project and retained-artifact budgets. Enrollment,
+cleanup boundaries and current rollout limits are defined in
+[ADR 010](adr/ADR-010-runtime-lifecycle-guard.md).
+
 ### MCP Servers
 
 DAI Harness exposes two MCP servers for IDE integration:
@@ -370,11 +389,16 @@ DAI Harness exposes two MCP servers for IDE integration:
 | `dai-memory` | stdio (node) | `dai_memory_*` tools: query, context, impact, detect_changes, rename, cypher, search, write, etc. | Code Intelligence + Memory |
 
 The canonical DAI Harness MCP process acquires an external
-`daiharness-mcp-lifecycle-lease/v1` record before connecting the stdio
+`dai-harness-mcp-lifecycle-lease/v1` record before connecting the stdio
 transport. The lease binds a 256-bit owner token, monotonic version, workspace,
 session, PID start, PGID, parent PID/start, command digest, TTL, and in-flight
 count. EOF, SIGINT, and SIGTERM close the exact owned lease idempotently. A
-startup reconciliation pass closes dead leases without a signal. For an expired
+startup reconciliation pass runs before acquisition and closes dead leases
+without a signal. Each startup entry gets one exclusive lock attempt. A
+contended entry reports `reconcile_error` without waiting, altering the lease,
+signalling its process, or removing its lock; the pass continues to later
+entries. Direct reaping, release, and handoff retain bounded lock retries.
+For an expired
 live lease, the reaper holds a per-lease lock and rechecks identity, command
 digest, ownership, version, and in-flight state immediately before TERM and
 KILL. It signals only the positive leased PID; PID reuse, token rotation,
@@ -393,8 +417,45 @@ support explicit:
 | Resume binding | Workspace, session, turn, checkpoint hash, ledger offset/head, capability snapshot, issue/expiry |
 | Failure policy | Unknown schema, operation, or capability fails closed |
 
-This contract does not yet complete the planned `TrajectoryLedger`, execution
-containment, full-loop record/replay, or live provider certification.
+H2 now adds a provider-neutral `dai-harness-trajectory-event/v1` contract and
+canonical MCP lifecycle coordinator. Each runtime opens a contained,
+append-only SHA-256 chain; gateway calls become child scopes and operations;
+root cancellation is durable before abort propagation; trusted disposers are
+registered by digest/idempotency key and run child-before-parent LIFO; and
+shutdown records a predecessor-bound quiescence result and terminal event before
+lease/server cleanup. The chain detects corruption, not authenticity against a
+same-OS-user rewrite. Non-cooperative timeout is recorded as `not_confirmed`,
+and explicit trajectory-ID reuse fails closed because restart/resume rebinding
+is not yet authorized.
+
+This integrates the H2 contract on the canonical local path. H2 completion uses
+a keyless independent `review-2` bound to the exact evidence digest, tree,
+turn, workspace, acceptance IDs, and negative paths. This binding detects
+mismatch but does not authenticate reviewer identity against same-user forgery.
+H2 does not complete H3 execution containment, H5 live provider certification,
+or H6 restart/evaluator handoff. H4 supplies a local offline, versioned
+hash-chain journal with strict cursor replay; it stores normalized metadata and
+digests only, does not authenticate same-user rewrites, and is not provider evidence.
+
+H3 adds application-level containment on both canonical tool planes. The
+TypeScript gateway pins runtime identity/policy and rejects undeclared effects;
+the Python filesystem MCP path validates allowlisted methods and canonical
+no-symlink workspace paths; state persistence uses bounded private atomic
+writes and only reclaims an aged cross-process lock after its recorded PID is
+dead; and webhook delivery is loopback-only by default with explicit
+production identity, HTTPS host, port, DNS/address, IPv6 transition/site-local,
+redirect, and rebinding checks for external destinations. Denials remain
+H2-accounted. This is not an
+OS sandbox: arbitrary process execution and kernel egress isolation remain
+disabled/unavailable until a verified platform backend exists.
+
+H5 measurement infrastructure keeps provider execution and accounting
+separable. Each benchmark attempt can contribute an exact-bound usage receipt;
+the aggregate records completeness, provider topology, resolved settings, and
+quality/cost/latency deltas without persisting prompts or outputs. A paired A/B
+receipt remains local evidence until the same contract succeeds in one
+supported live provider ecosystem. The currently configured provider client
+rejected the live probe, so production activation and outcomes remain missing.
 
 Configuration via `~/.cursor/mcp.json` (Cursor) or equivalent:
 
@@ -618,6 +679,24 @@ Each worker receives a Task Contract (JSON) defining:
 
 ---
 
+## Evidence-Gated Learning and Worker Context Protocols
+
+The ECC evidence loop reuses the existing observer, worker packets, Learning Foundry and local verifiers rather than adding another orchestrator or memory database.
+
+**Native admission and distribution.** `ExecutionContainment` explicitly classifies the learning tool as `bounded-learning-proposal` and rejects unknown tools or added path/command authority. All existing policy/quality/verification middleware still runs. Structured MCP output is returned only as complete, bounded, sanitized JSON; an underlying safe error reason remains observable without turning a blocked call into success. Real stdio integration tests exercise the complete server, including missing evidence and changed policy. The transactional MCP installer stages reviewed `runtime-support` policy/fingerprint helpers with the runtime; no project Python module or original checkout is required by an installed candidate intake.
+
+**Outcome-bound proposals.** The native MCP factory is wired in `mcp/src/index.ts` but stays inactive until a trusted parent configures `.daiharness/runtime/native-task-context.json`. `native-learning-adapter.ts` checks a real locked task contract, current Git/worktree identity, bounded verifier artifacts and a terminal task ledger. It creates an unapproved, project-owned candidate and never changes the active registry. The original Learning Foundry remains the only promotion/replay/review/rollback authority. Real epoch-millisecond timestamps use a timestamp schema, not the capped observation-count schema. Keyless artifact integrity does not authenticate same-user writers; the adapter never executes a command from untrusted evidence merely to validate it.
+
+**Bounded context at the dispatch boundary.** `scripts/runtime/context_packets.py` validates requests and responses semantically, pins physical file reads, rejects malformed UTF-8 and checks excerpt provenance. A native parent owns `ParentRetrievalSession` and the optional `parent_retrieval_sessions` registry accepted by `build_plan`; serialized manifests cannot supply or reset this state. Up to three rounds share a 64 KiB cumulative budget and retain previously delivered content. Unresolved mandatory facts yield `BLOCKED_CONTEXT` before provider calls. Context is rebound to the current workspace/tree before dispatch; a same-HEAD dirty change invalidates it. The stateless helper remains a compatibility API, not authority for resetting a multi-round budget.
+
+**Research and handoff.** The maintained CLI modules expose `research_decision.py compile|verify` and `resumable_handoff.py compile|validate`. Research records include actual sources/access status, alternatives, rationale and validation; trivial local work can explicitly take the bounded no-research path. Handoffs bind physical workspace identity, goal/plan/base/HEAD/tree and actual verifier bytes. A hash-only checkpoint is `UNVERIFIED`; matching artifact bytes are `BYTES_VERIFIED`, not a new acceptance verdict. Resume still requires verifier rerun and never grants tool authority. Older checkpoints without the physical identity binding must be recompiled rather than silently accepted.
+
+**Executable local reference workloads.** `npm run bench:ecc` executes `evals/ecc` game save/idempotency, web API/layout geometry and app refresh/cache scenarios twice under the same frozen contract, with mutation-based negative controls. Reports are test-only, have no promotion eligibility, and leave absent model usage/cost as null. These are deterministic Node workloads, not a Unity build, rendered UI review, Android-device test or evidence of a faster/cheaper model. Existing ForgeBench paired-comparison and Learning Foundry rollback tests remain separate checks.
+
+**Observation is opt-in.** The shipped observer bundle is checked with `npm run check:observer`; default-off and degradation behavior are documented in the [Instinct System skill](../skills/instinct-system/SKILL.md). Hook registration, host support and measured performance are reported separately. A frequency score or successful tool call is not an accepted task outcome.
+
+---
+
 ## Design Principles
 
 The architecture is governed by the [10 Principles](../VISION.md), summarized:
@@ -630,4 +709,4 @@ The architecture is governed by the [10 Principles](../VISION.md), summarized:
 
 ---
 
-*Last updated: 2026-08-23*
+*Last updated: 2026-08-29*

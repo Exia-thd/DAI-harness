@@ -32,7 +32,7 @@ echo ""
 
 # 1. Root instruction payload: kernel/*.md files assembled by sync-kernel.py
 KERNEL_CHARS=0
-KERNEL_FILES=("ENTRY.md" "SOLVE.md" "VERIFY.md" "ESCALATE.md" "CLARIFY.md")
+KERNEL_FILES=("ENTRY.md" "SOLVE.md" "VERIFY.md" "ESCALATE.md" "CLARIFY.md" "POLICY.md")
 for f in "${KERNEL_FILES[@]}"; do
     fpath="${PROJECT_ROOT}/kernel/${f}"
     if [[ ! -f "$fpath" ]]; then
@@ -94,7 +94,7 @@ echo "PASS"
 echo ""
 echo "=== sync-kernel.py generated-file check ==="
 cd "$PROJECT_ROOT"
-if python3 scripts/lite/sync-kernel.py; then
+if python3 scripts/lite/sync-kernel.py --check; then
     echo "Generated kernel files: OK"
 else
     echo "FAIL: sync-kernel.py reported an error." >&2

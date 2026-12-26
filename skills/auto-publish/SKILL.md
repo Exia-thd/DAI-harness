@@ -22,7 +22,7 @@ For a packaged web game:
 bash scripts/release/auto-publish-setup.sh /path/to/game --runtime web-game --engine phaser4
 ```
 
-This calls `forge mobile init` and creates labelled hypothetical setup inputs
+This calls `dai mobile init` and creates labelled hypothetical setup inputs
 without EAS files or live actions. Run `mobile doctor` with the reviewed shared
 studio profile and per-game strategy, then resolve its native/store blockers.
 Do not apply the legacy EAS production submit default to an internal-beta task.
@@ -59,7 +59,7 @@ build requirements apply only to that branch, not Xcode Cloud web-game builds.
 
 ## Packaged web-game release contract
 
-The current `forge mobile plan` emits a dry-run identity only. The exported beta
+The current `dai mobile plan` emits a dry-run identity only. The exported beta
 coordinator consumes trusted **project-owned** build/store adapters; this repo
 has not supplied an authenticated Play/Xcode Cloud implementation for an actual
 game. Resolve the real wrapper and SDK compatibility, implement those adapters,

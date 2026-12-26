@@ -10,7 +10,7 @@ tags: [liveops, server, analytics, ab-testing, cdn, hotfix, seasons, events, bac
 
 ## Packaged web-game domain route
 
-For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own consent-aware instrumentation, revenue-unit reconciliation and versioned, bounded configuration; preserve purchase promises and distinguish synthetic from real cohorts. Use the existing studio gates and shared profile/game delta; `forge mobile doctor` reports assumptions and unresolved native/store prerequisites.
+For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own consent-aware instrumentation, revenue-unit reconciliation and versioned, bounded configuration; preserve purchase promises and distinguish synthetic from real cohorts. Use the existing studio gates and shared profile/game delta; `dai mobile doctor` reports assumptions and unresolved native/store prerequisites.
 
 ## Scope, Verifiers & Gates
 - **Owns:** Live-service game operations infrastructure — versioned remote configs, feature flags, season/event scheduling, consent-aware telemetry pipelines, A/B cohort flags, CDN asset delivery, and rollback-safe production hotfixes.

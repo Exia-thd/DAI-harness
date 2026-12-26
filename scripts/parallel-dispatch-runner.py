@@ -25,6 +25,29 @@ from runtime.orchestration_policy import (
     decide_orchestration,
     validate_dispatch_packet,
 )
+from runtime.execution_contract import (
+    ExecutionContractError,
+    adaptive_execution_caps,
+    assess_worker_progress,
+    lock_execution_contract,
+    routing_for,
+    summarize_execution_metrics,
+    verify_locked_contract,
+)
+from runtime.context_packets import (
+    ContextPacketError,
+    capture_context_snapshot,
+    verify_context_snapshot,
+    compile_review_package,
+    compile_worker_packet,
+    worker_dispatch_view,
+)
+from runtime.plan_runtime import (
+    PlanRuntimeError,
+    cleanup as cleanup_plan_runtime,
+    initialize as initialize_plan_runtime,
+    write_artifact as write_plan_runtime_artifact,
+)
 from runtime.peer_collaboration import (
     InProcessBroker,
     JsonlEventLog,
@@ -46,6 +69,48 @@ TRUSTED_AGY_DIRECTORIES = (
     Path("/usr/local/bin"),
 )
 DELEGATION_ENV_KEYS = ("HOME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR")
+WINDOWS_DELEGATION_ENV_KEYS = (
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "SYSTEMROOT",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "PATHEXT",
+)
+
+
+def _normalize_windows_msys_path(value: str) -> str:
+    if os.name == "nt":
+        match = re.match(r"^/([A-Za-z])(?:/(.*))?$", value)
+        if match:
+            return f"{match.group(1).upper()}:/{match.group(2) or ''}"
+    return value
+
+
+def _resolved_home() -> Path:
+    raw_home = os.environ.get("HOME")
+    if raw_home and raw_home.strip():
+        candidate = Path(_normalize_windows_msys_path(raw_home)).expanduser()
+    else:
+        candidate = Path.home()
+    return candidate.resolve(strict=True)
+
+
+def _trusted_agy_directories() -> tuple[Path, ...]:
+    dirs: list[Path] = [
+        _resolved_home() / ".local" / "bin",
+        *TRUSTED_AGY_DIRECTORIES[1:],
+    ]
+    if os.name == "nt":
+        dirs.append(_resolved_home() / "AppData" / "Local" / "agy" / "bin")
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data and local_app_data.strip():
+            dirs.append(Path(local_app_data) / "agy" / "bin")
+    return tuple(dict.fromkeys(dirs))
+
+
 SECRET_VALUE_PATTERN = re.compile(
     r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|"
     r"authorization|credential)\b\s*([:=])\s*(\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s,;]+)"
@@ -140,7 +205,7 @@ class TrustedParentHostAdapter(Protocol):
 
 def validate_global_antigravity_hook() -> Path:
     """Fail closed unless AGY's runtime-loaded global policy hook is exact and local."""
-    home = Path.home().resolve(strict=True)
+    home = _resolved_home()
     try:
         hooks_path = (home / ".gemini" / "config" / "hooks.json").resolve(strict=True)
     except OSError as error:
@@ -174,16 +239,23 @@ def validate_global_antigravity_hook() -> Path:
             if not isinstance(command, str):
                 continue
             try:
-                argv = shlex.split(command)
+                argv = shlex.split(command, posix=(os.name != "nt"))
             except ValueError:
                 continue
+            if os.name == "nt":
+                argv = [
+                    arg[1:-1]
+                    if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in {"'", '"'}
+                    else arg
+                    for arg in argv
+                ]
             if len(argv) == 2 and argv[0] == "bash":
                 gate_value = argv[1]
             elif len(argv) == 1:
                 gate_value = argv[0]
             else:
                 continue
-            gate = Path(gate_value).expanduser()
+            gate = Path(_normalize_windows_msys_path(gate_value)).expanduser()
             if not gate.is_absolute():
                 gate = hooks_path.parent / gate
             try:
@@ -358,26 +430,33 @@ def select_model(
 
 def _resolve_trusted_agy() -> str:
     """Resolve AGY from a local install location, never from the manifest or PATH."""
-    for directory in TRUSTED_AGY_DIRECTORIES:
-        candidate = directory / "agy"
-        try:
-            resolved = candidate.resolve(strict=True)
-        except OSError:
-            continue
-        if resolved.is_file() and os.access(resolved, os.X_OK):
-            return str(resolved)
+    names = ("agy.exe", "agy") if os.name == "nt" else ("agy",)
+    for directory in _trusted_agy_directories():
+        for name in names:
+            candidate = directory / name
+            try:
+                resolved = candidate.resolve(strict=True)
+            except OSError:
+                continue
+            if resolved.is_file() and os.access(resolved, os.X_OK):
+                return str(resolved)
     raise ManifestError("trusted agy executable not found")
 
 
 def _delegation_env(workspace: Path) -> dict[str, str]:
     trusted_path = os.pathsep.join(
-        [*(str(path) for path in TRUSTED_AGY_DIRECTORIES), os.defpath]
+        [*(str(path) for path in _trusted_agy_directories()), os.defpath]
     )
     environment = {
         "DAIHARNESS_WORKSPACE": str(workspace.resolve(strict=True)),
         "PATH": trusted_path,
     }
-    for key in DELEGATION_ENV_KEYS:
+    allowed_keys = (
+        (*DELEGATION_ENV_KEYS, *WINDOWS_DELEGATION_ENV_KEYS)
+        if os.name == "nt"
+        else DELEGATION_ENV_KEYS
+    )
+    for key in allowed_keys:
         value = os.environ.get(key)
         if value:
             environment[key] = value
@@ -438,15 +517,30 @@ def _apply_runtime_model_selection(plan: dict[str, Any], executable: str) -> Non
 
 
 def _worker_prompt(
-    request: dict[str, Any], worker: dict[str, Any], stop: list[str]
+    request: dict[str, Any],
+    worker: dict[str, Any],
+    stop: list[str],
+    execution_contract: dict[str, Any],
+    routing: dict[str, str],
+    context_packet: dict[str, Any] | None,
 ) -> str:
     lines = [
         "[DAI Harness bounded parallel worker]",
-        f"Requirements: {request.get('requirements', '')}",
         f"Role tier: {worker['role']}",
-        f"Scope: {worker['scope_id']}",
-        f"Advisory read-only paths: {json.dumps(worker['paths'], separators=(',', ':'))}",
+        (
+            "Compiled worker packet: "
+            + json.dumps(
+                context_packet,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            if context_packet is not None
+            else f"Requirements: {request.get('requirements', '')}"
+        ),
+        f"Execution routing: {json.dumps(routing, separators=(',', ':'))}",
         f"Stop when: {','.join(stop)}",
+        "Do not revise the locked plan. Replan only through the parent when an allowed trigger is evidenced.",
     ]
     packet = worker.get("packet")
     if packet is not None:
@@ -566,7 +660,13 @@ def _validate_scope_skill_paths(scopes: list[dict[str, Any]], workspace: Path) -
             )
 
 
-def _native_dispatch_packet(worker: dict[str, Any], prompt: str) -> dict[str, Any]:
+def _native_dispatch_packet(
+    worker: dict[str, Any],
+    prompt: str,
+    execution_contract: dict[str, Any],
+    routing: dict[str, str],
+    context_packet: dict[str, Any] | None,
+) -> dict[str, Any]:
     """Build metadata for a host-owned native adapter, never a local spawn."""
     packet = worker.get("packet")
     handoff = None
@@ -599,6 +699,13 @@ def _native_dispatch_packet(worker: dict[str, Any], prompt: str) -> dict[str, An
         },
         "handoff": handoff,
         "acceptance": {"checks": acceptance_checks},
+        "plan_binding": {
+            "digest": execution_contract["digest"],
+            "status": execution_contract["status"],
+            "scope_id": worker["scope_id"],
+        },
+        "routing": deepcopy(routing),
+        "context_packet": deepcopy(context_packet),
         "recursive_spawn": False,
     }
     if "artifact_refs" in (packet or {}):
@@ -608,16 +715,38 @@ def _native_dispatch_packet(worker: dict[str, Any], prompt: str) -> dict[str, An
     return result
 
 
-def _reviewer_prompt(reviewer: dict[str, Any]) -> str:
+def _reviewer_prompt(
+    reviewer: dict[str, Any], execution_contract: dict[str, Any]
+) -> str:
     packet = reviewer["packet"]
-    return "\n".join(
+    review_package = reviewer.get("review_package")
+    evidence_lines = (
         [
-            "[DAI Harness independent reviewer]",
+            "Review package: "
+            + json.dumps(
+                review_package,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        ]
+        if review_package is not None
+        else [
             f"Requirements: {json.dumps(packet['requirements'], ensure_ascii=False)}",
             f"Diff: {json.dumps(packet['diff'], ensure_ascii=False)}",
             f"Raw evidence: {json.dumps(packet['raw_evidence'], ensure_ascii=False)}",
+        ]
+    )
+    return "\n".join(
+        [
+            "[DAI Harness independent reviewer]",
+            f"Locked plan digest: {execution_contract['digest']}",
+            f"Locked acceptance: {json.dumps(execution_contract['acceptance_criteria'], ensure_ascii=False)}",
+            *evidence_lines,
+            f"Review scope: {json.dumps(reviewer.get('review_scope', {'scope': 'task', 'reason': 'legacy'}), ensure_ascii=False, sort_keys=True)}",
             "Review only this immutable packet. Do not use worker reasoning or worker results.",
             "Do not spawn subagents or expand the supplied scope.",
+            "Reject plan drift unless an allowed replan trigger is backed by supplied evidence.",
             "Return independent findings with exact evidence; fail closed if evidence is insufficient.",
         ]
     )
@@ -633,7 +762,157 @@ def _provider_argv(
     return argv
 
 
-def build_plan(manifest: dict[str, Any], manifest_dir: Path) -> dict[str, Any]:
+def _observed_head(workspace: Path) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=workspace,
+            text=True,
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    value = result.stdout.strip()
+    return (
+        value
+        if result.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", value)
+        else None
+    )
+
+
+def _compile_worker_context(
+    request: dict[str, Any],
+    worker: dict[str, Any],
+    execution_contract: dict[str, Any],
+    workspace: Path,
+    *,
+    retrieval_session: Any | None = None,
+) -> dict[str, Any] | None:
+    base_sha = _observed_head(workspace)
+    if base_sha is None:
+        return None
+    task_id = str(request.get("task_id", "task"))
+    goal_id = request.get("goal_id") or f"ephemeral-{task_id}"
+    packet = worker.get("packet") or {}
+    skill = None
+    if packet.get("skill_name") and packet.get("skill_path"):
+        skill = {"name": packet["skill_name"], "path": packet["skill_path"]}
+    try:
+        compiled = compile_worker_packet(
+            goal_id=goal_id,
+            task_id=task_id,
+            scope_id=worker["scope_id"],
+            base_sha=base_sha,
+            execution_contract=execution_contract,
+            paths=worker["paths"],
+            skill=skill,
+            interfaces=request.get("interfaces", []),
+            decisions=request.get("decisions", []),
+            verifier_refs=request.get("verifier_refs", []),
+            constraints=request.get("worker_constraints", []),
+            specialist_checks=packet.get("acceptance_checks", []),
+        )
+        supp_req = worker.get("supplemental_context_request") or packet.get(
+            "supplemental_context_request"
+        )
+        if supp_req is not None:
+            try:
+                from runtime.context_packets import (
+                    retrieve_supplemental_context,
+                    attach_supplemental_context,
+                )
+            except ImportError:
+                from scripts.runtime.context_packets import (
+                    retrieve_supplemental_context,
+                    attach_supplemental_context,
+                )
+            snapshot = None
+            if retrieval_session is not None:
+                snapshot = capture_context_snapshot(workspace)
+                if snapshot["head_sha"] != base_sha:
+                    raise ContextPacketError(
+                        "source revision changed during packet compilation"
+                    )
+                if retrieval_session.tree_fingerprint is None:
+                    retrieval_session.tree_fingerprint = snapshot["tree_fingerprint"]
+                supp_resp = retrieval_session.handle_request(supp_req)
+                if capture_context_snapshot(workspace) != snapshot:
+                    raise ContextPacketError("source changed while retrieving context")
+            else:
+                supp_resp = retrieve_supplemental_context(
+                    workspace,
+                    supp_req,
+                    allowed_scope_paths=worker["paths"],
+                )
+            compiled = attach_supplemental_context(compiled, supp_resp)
+            if snapshot is not None:
+                compiled["runtime_context_binding"] = snapshot
+
+        # Stats stay parent-side. In particular, collaboration/native packets
+        # must not gain token/quota semantics that the provider does not enforce.
+        # Re-hash the exact worker-visible bytes after removing those stats.
+        dispatch_packet = worker_dispatch_view(compiled)
+        if compiled.get("blocked"):
+            dispatch_packet["blocked"] = True
+            dispatch_packet["status"] = compiled.get("status", "BLOCKED_CONTEXT")
+        if "supplemental_context" in compiled:
+            dispatch_packet["supplemental_context"] = deepcopy(
+                compiled["supplemental_context"]
+            )
+        return {
+            "packet": dispatch_packet,
+            "stats": deepcopy(compiled["stats"]),
+        }
+    except ContextPacketError as error:
+        raise ManifestError(str(error)) from error
+
+
+def _compile_reviewer_context(
+    request: dict[str, Any],
+    reviewer: dict[str, Any],
+    execution_contract: dict[str, Any],
+    workspace: Path,
+) -> dict[str, Any] | None:
+    base_sha = request.get("review_base_sha")
+    head_sha = request.get("review_head_sha")
+    if base_sha is None and head_sha is None:
+        return None
+    if not isinstance(base_sha, str) or not isinstance(head_sha, str):
+        raise ManifestError(
+            "review_base_sha and review_head_sha must be supplied together"
+        )
+    review_scope = reviewer.get("review_scope", {})
+    try:
+        return compile_review_package(
+            workspace,
+            base_sha=base_sha,
+            head_sha=head_sha,
+            review_scope=str(review_scope.get("scope", "task")),
+            planned_final=request.get("review_planned_final") is True,
+            cross_cutting_risks=request.get("review_cross_cutting_risks", []),
+            task_paths=request.get("review_paths", []),
+            goal_id=request.get("goal_id"),
+            plan_digest=execution_contract["digest"],
+            acceptance=execution_contract["acceptance_criteria"],
+            verification_refs=request.get("review_verification_refs", []),
+        )
+    except ContextPacketError as error:
+        raise ManifestError(str(error)) from error
+
+
+def build_plan(
+    manifest: dict[str, Any],
+    manifest_dir: Path,
+    *,
+    parent_retrieval_sessions: dict[tuple[str, str, str, str], Any] | None = None,
+) -> dict[str, Any]:
+    """Compile a plan; optional continuation state is owned by the native parent.
+
+    The registry is never read from the serialized manifest. A one-shot CLI has
+    no previous session and therefore cannot accept an unsolicited round two.
+    """
     _reject_recursive(manifest)
     request = manifest["request"]
     validate_disjoint_paths(request)
@@ -642,45 +921,177 @@ def build_plan(manifest: dict[str, Any], manifest_dir: Path) -> dict[str, Any]:
     _validate_scope_skill_paths(request["scopes"], workspace)
     max_result_chars = _max_result_chars(request)
     decision = decide_orchestration(request)
+    try:
+        execution_contract = lock_execution_contract(request, decision["workers"])
+        adaptive_caps = adaptive_execution_caps(
+            execution_contract["task_class"],
+            request.get("limits", {}).get("deadline_ms", 30_000),
+            max_result_chars,
+        )
+    except ExecutionContractError as error:
+        raise ManifestError(str(error)) from error
     provider = manifest.get("provider", {})
     validate_provider_safety(provider)
     planned_workers = []
+    if parent_retrieval_sessions is not None and (
+        type(parent_retrieval_sessions) is not dict
+        or len(parent_retrieval_sessions) > 50
+    ):
+        raise ManifestError(
+            "parent retrieval registry must be a bounded native mapping"
+        )
+    parent_sessions = (
+        parent_retrieval_sessions if parent_retrieval_sessions is not None else {}
+    )
     for worker in decision["workers"]:
+        supp_req = (
+            worker.get("supplemental_context_request")
+            or (worker.get("packet") or {}).get("supplemental_context_request")
+            or (request.get("supplemental_context_requests") or {}).get(
+                worker["scope_id"]
+            )
+            or (manifest.get("supplemental_context_requests") or {}).get(
+                worker["scope_id"]
+            )
+        )
+        session = None
+        if supp_req is not None:
+            session_key = (
+                str(workspace.resolve()),
+                str(
+                    request.get("goal_id")
+                    or f"ephemeral-{request.get('task_id', 'task')}"
+                ),
+                str(request.get("task_id", "task")),
+                worker["scope_id"],
+            )
+            session = parent_sessions.get(session_key)
+            if session is None:
+                if len(parent_sessions) >= 50:
+                    raise ManifestError("native retrieval session capacity exhausted")
+                try:
+                    from runtime.context_packets import ParentRetrievalSession
+                except ImportError:
+                    from scripts.runtime.context_packets import ParentRetrievalSession
+                head_sha = _observed_head(workspace)
+                if head_sha is None:
+                    raise ManifestError(
+                        "supplemental context requires a verified current revision"
+                    )
+                task_id = str(request.get("task_id", "task"))
+                goal_id = request.get("goal_id") or f"ephemeral-{task_id}"
+                session = ParentRetrievalSession(
+                    workspace,
+                    goal_id=goal_id,
+                    task_id=task_id,
+                    scope_id=worker["scope_id"],
+                    plan_digest=execution_contract["digest"],
+                    base_sha=head_sha,
+                    allowed_scope_paths=worker["paths"],
+                    current_revision=head_sha,
+                )
+                parent_sessions[session_key] = session
+            elif (
+                not hasattr(session, "handle_request")
+                or session.workspace != workspace.resolve()
+                or session.allowed_scope_paths != worker["paths"]
+            ):
+                raise ManifestError("parent retrieval continuation scope mismatch")
+
         selection = select_model(worker["role"], provider, manifest_dir)
-        prompt = _worker_prompt(request, worker, decision["stop_conditions"])
+        routing = routing_for(worker["role"], phase="execution")
+        context_compilation = _compile_worker_context(
+            request,
+            worker,
+            execution_contract,
+            workspace,
+            retrieval_session=session,
+        )
+        context_packet = (
+            context_compilation["packet"] if context_compilation is not None else None
+        )
+        context_stats = (
+            context_compilation["stats"]
+            if context_compilation is not None and worker.get("collaboration") is None
+            else None
+        )
+        prompt = _worker_prompt(
+            request,
+            worker,
+            decision["stop_conditions"],
+            execution_contract,
+            routing,
+            context_packet,
+        )
         planned_workers.append(
             {
                 **worker,
-                "native_dispatch_packet": _native_dispatch_packet(worker, prompt),
+                "context_packet": context_packet,
+                "context_stats": context_stats,
+                "native_dispatch_packet": _native_dispatch_packet(
+                    worker, prompt, execution_contract, routing, context_packet
+                ),
+                "routing": routing,
                 "model_selection": selection,
                 "argv": _provider_argv("agy", selection, prompt),
-                "max_result_chars": max_result_chars,
+                "deadline_ms": adaptive_caps["deadline_ms"],
+                "max_result_chars": adaptive_caps["max_result_chars"],
             }
         )
 
     planned_reviewer = decision["reviewer"]
     if planned_reviewer is not None:
         selection = select_model("expert", provider, manifest_dir)
-        deadline_ms = request.get("limits", {}).get("deadline_ms", 30_000)
+        audit_routing = routing_for("expert", phase="audit")
+        review_package = _compile_reviewer_context(
+            request, planned_reviewer, execution_contract, workspace
+        )
+        reviewer_context = {**planned_reviewer, "review_package": review_package}
         planned_reviewer = {
-            **planned_reviewer,
+            **reviewer_context,
             "id": "reviewer",
-            "deadline_ms": deadline_ms,
-            "max_result_chars": max_result_chars,
+            "deadline_ms": adaptive_caps["deadline_ms"],
+            "max_result_chars": adaptive_caps["max_result_chars"],
+            "plan_binding": {
+                "digest": execution_contract["digest"],
+                "status": execution_contract["status"],
+                "scope_ids": execution_contract["scope_ids"],
+            },
+            "routing": audit_routing,
             "model_selection": selection,
             "argv": _provider_argv(
-                "agy", selection, _reviewer_prompt(planned_reviewer)
+                "agy", selection, _reviewer_prompt(reviewer_context, execution_contract)
             ),
         }
 
+    observed_base = _observed_head(workspace)
+    runtime_binding = None
+    if observed_base is not None:
+        runtime_binding = {
+            "goal_id": request.get("goal_id")
+            or f"ephemeral-{request.get('task_id', 'task')}",
+            "plan_digest": execution_contract["digest"],
+            "base_sha": observed_base,
+            "owner": "parallel-dispatch",
+        }
     return {
         **decision,
         "workspace": str(workspace),
         "scope_enforcement": "advisory-read-only",
+        "execution_contract": execution_contract,
+        "runtime_binding": runtime_binding,
+        "adaptive_caps": adaptive_caps,
         "workers": planned_workers,
         "reviewer": planned_reviewer,
         "execution": {"status": "dry-run", "external_call": False},
     }
+
+
+def verify_execution_contract(plan: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return verify_locked_contract(plan.get("execution_contract"))
+    except ExecutionContractError as error:
+        raise ManifestError(str(error)) from error
 
 
 def _redact_and_bound(value: str, max_chars: int) -> str:
@@ -692,6 +1103,7 @@ def _redact_and_bound(value: str, max_chars: int) -> str:
 
 def _execute_call(call: dict[str, Any], workspace: Path) -> dict[str, Any]:
     argv = call["argv"]
+    started = time.monotonic()
     try:
         result = subprocess.run(
             argv,
@@ -708,9 +1120,16 @@ def _execute_call(call: dict[str, Any], workspace: Path) -> dict[str, Any]:
             "exit_code": result.returncode,
             "stdout": _redact_and_bound(result.stdout, call["max_result_chars"]),
             "stderr": _redact_and_bound(result.stderr, call["max_result_chars"]),
+            "duration_ms": round((time.monotonic() - started) * 1_000),
         }
     except subprocess.TimeoutExpired:
-        return {"id": call["id"], "exit_code": 124, "stderr": "deadline cap exceeded"}
+        return {
+            "id": call["id"],
+            "exit_code": 124,
+            "stdout": "",
+            "stderr": "deadline cap exceeded",
+            "duration_ms": round((time.monotonic() - started) * 1_000),
+        }
 
 
 def _event_factory(
@@ -1104,6 +1523,27 @@ def execute_plan(
     trusted_host_capability: TrustedHostCapability | None = None,
     serial_executor: Callable[[dict[str, Any], str], bool] | None = None,
 ) -> int:
+    verify_execution_contract(plan)
+    for worker in plan.get("workers", []):
+        packet = worker.get("context_packet")
+        if isinstance(packet, dict) and (
+            packet.get("status") == "BLOCKED_CONTEXT" or packet.get("blocked") is True
+        ):
+            if "execution" not in plan or not isinstance(plan["execution"], dict):
+                plan["execution"] = {}
+            plan["execution"]["status"] = "BLOCKED_CONTEXT"
+            plan["execution"]["reason"] = "mandatory_context_unresolved"
+            return 2
+        if isinstance(packet, dict) and "supplemental_context" in packet:
+            try:
+                verify_context_snapshot(packet, Path(plan["workspace"]))
+            except (ContextPacketError, OSError, KeyError, ValueError):
+                plan["execution"] = {
+                    "status": "BLOCKED_CONTEXT",
+                    "reason": "stale_or_unbound_supplemental_context",
+                    "external_call": False,
+                }
+                return 2
     collaboration_plan = plan.get("collaboration_plan")
     if (
         isinstance(collaboration_plan, dict)
@@ -1139,20 +1579,49 @@ def execute_plan(
             )
     else:
         results = []
-    reviewer_result = None
-    if plan["reviewer"] is not None:
-        reviewer_result = _execute_call(plan["reviewer"], workspace)
-    success = all(result["exit_code"] == 0 for result in results) and (
-        reviewer_result is None or reviewer_result["exit_code"] == 0
+    progress = assess_worker_progress(results)
+    workers_succeeded = progress["status"] == "passed" and all(
+        result["exit_code"] == 0 for result in results
     )
+    reviewer_result = None
+    if plan["reviewer"] is not None and workers_succeeded:
+        reviewer_result = _execute_call(plan["reviewer"], workspace)
+    elif plan["reviewer"] is not None:
+        reviewer_result = {
+            "id": "reviewer",
+            "status": "skipped",
+            "reason": "worker_or_progress_failure",
+        }
+    metrics = summarize_execution_metrics(plan["execution_contract"], results, progress)
+    reviewer_succeeded = plan["reviewer"] is None or (
+        isinstance(reviewer_result, dict) and reviewer_result.get("exit_code") == 0
+    )
+    success = workers_succeeded and reviewer_succeeded
     external_call = bool(workers or reviewer_result is not None)
     plan["execution"] = {
         "status": "completed" if success else "failed",
         "external_call": external_call,
         "results": results,
         "reviewer_result": reviewer_result,
+        "progress": progress,
+        "metrics": metrics,
     }
     return 0 if success else 1
+
+
+def _cli_requires_plan_runtime(plan: dict[str, Any]) -> bool:
+    """Return whether this CLI invocation can cross an execution boundary.
+
+    The public CLI does not own a trusted in-process collaboration host adapter.
+    Collaboration therefore serial-falls back before any worker/provider call and
+    must not create resumable failure state. Ordinary worker/reviewer dispatch does
+    cross the external execution boundary and keeps the existing plan runtime.
+    """
+
+    collaboration = plan.get("collaboration_plan")
+    if isinstance(collaboration, dict) and collaboration.get("enabled") is True:
+        return False
+    return bool(plan.get("workers") or plan.get("reviewer") is not None)
 
 
 def main() -> int:
@@ -1182,13 +1651,59 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    runtime_initialized = False
+    binding = plan.get("runtime_binding")
     try:
+        if (
+            args.execute
+            and args.allow_external_code_sharing
+            and binding is not None
+            and _cli_requires_plan_runtime(plan)
+        ):
+            initialize_plan_runtime(Path(plan["workspace"]), **binding)
+            write_plan_runtime_artifact(
+                Path(plan["workspace"]),
+                **binding,
+                name="dispatch-plan.json",
+                value={
+                    "execution_contract": plan["execution_contract"],
+                    "worker_packet_digests": [
+                        worker.get("context_packet", {}).get("digest")
+                        for worker in plan["workers"]
+                        if worker.get("context_packet") is not None
+                    ],
+                    "review_scope": (
+                        plan["reviewer"].get("review_scope")
+                        if plan.get("reviewer") is not None
+                        else None
+                    ),
+                },
+            )
+            runtime_initialized = True
+            plan["runtime_state"] = {"status": "initialized"}
         rc = (
             execute_plan(plan)
             if args.execute and args.allow_external_code_sharing
             else 0
         )
-    except (OSError, ManifestError) as error:
+        if runtime_initialized:
+            write_plan_runtime_artifact(
+                Path(plan["workspace"]),
+                **binding,
+                name="execution-result.json",
+                value=plan.get("execution", {}),
+            )
+            if rc == 0:
+                cleanup_plan_runtime(Path(plan["workspace"]), **binding)
+                plan["runtime_state"] = {"status": "cleaned"}
+            else:
+                plan["runtime_state"] = {"status": "retained_for_failure"}
+    except (OSError, ManifestError, PlanRuntimeError) as error:
+        if runtime_initialized:
+            plan["runtime_state"] = {
+                "status": "retained_for_failure",
+                "reason": str(error)[:256],
+            }
         print(f"Dispatch denied: {error}", file=sys.stderr)
         return 2
     print(json.dumps(plan, ensure_ascii=False, sort_keys=True))

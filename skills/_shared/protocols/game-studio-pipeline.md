@@ -382,7 +382,7 @@ Required before code changes:
 
 For that mobile route, also bind studio profile revision, effective config
 digest, actual wrapper/native capability evidence and internal target scope.
-Use `forge mobile doctor` for static blockers. Existing native integration,
+Use `dai mobile doctor` for static blockers. Existing native integration,
 account policy and runtime evidence remain separate requirements. In Release &
 Sustain report provider availability and actual device install/launch separately;
 reuse the existing Xcode Cloud workflow and managed browser/emulator ownership.

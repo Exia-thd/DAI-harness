@@ -10,7 +10,7 @@ tags: [product-management, jtbd, requirements, brd, prd, kpi, prioritization, pr
 
 ## Packaged web-game domain route
 
-For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own evidence labels, product decisions, baseline and experience/revenue guardrails; hypotheses may drive prototypes, while causal impact remains unmeasured until tested. Use the existing studio gates and shared profile/game delta; `forge mobile doctor` reports assumptions and unresolved native/store prerequisites.
+For Phaser 4/Three.js on Android/iOS, use [Mobile Monetization](../_shared/protocols/mobile-monetization.md) before generic examples. Own evidence labels, product decisions, baseline and experience/revenue guardrails; hypotheses may drive prototypes, while causal impact remains unmeasured until tested. Use the existing studio gates and shared profile/game delta; `dai mobile doctor` reports assumptions and unresolved native/store prerequisites.
 
 ## Scope, Verifiers & Gates
 - **Owns:** Problem/JTBD framing, user segmentation, value propositions, evidence-backed prioritization, KPI trees/guardrails, experiment design, product economics, explicit business rules, and traceable acceptance criteria.

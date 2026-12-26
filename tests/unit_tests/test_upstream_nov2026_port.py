@@ -477,7 +477,9 @@ def test_skill_routing_unslop_and_motion_director_and_vendored_skills() -> None:
     )
 
     res_design = sr.route_skills(
-        prompt="design a clean dashboard UI without ai slop",
+        # Negations ("without") make the local router abstain by design, so the
+        # prompt states the intent positively.
+        prompt="design a clean dashboard UI and remove the ai slop",
         project_root=ROOT,
     )
     assert res_design["status"] == "ok"

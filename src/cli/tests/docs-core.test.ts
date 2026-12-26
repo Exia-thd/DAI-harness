@@ -45,29 +45,35 @@ import { doctorProject } from "../src/docs/doctor.js";
 import { resolveCatalogLinks } from "../src/docs/links.js";
 import { executeDocsBuild } from "../src/commands/docs.js";
 
-// Symlink creation on Windows needs SeCreateSymbolicLinkPrivilege (Developer
-// Mode or an elevated shell). Without it these cases cannot exercise their
-// subject at all, so they are gated on a probe rather than reported as
-// failures — they run unchanged wherever the privilege exists.
-const CAN_SYMLINK = (() => {
-  const probe = mkdtempSync(join(tmpdir(), "symlink-probe-"));
-  try {
-    symlinkSync(join(probe, "target"), join(probe, "link"), "dir");
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rmSync(probe, { recursive: true, force: true });
-  }
-})();
-const itSymlink = CAN_SYMLINK ? it : it.skip;
-
 const fixtureRoot = join(
   dirname(fileURLToPath(import.meta.url)),
   "fixtures",
   "docs-hub",
 );
 const tempRoots: string[] = [];
+
+function supportsFileSymlinks(): boolean {
+  const root = mkdtempSync(join(tmpdir(), "daiharness-symlink-probe-"));
+  try {
+    const target = join(root, "target.txt");
+    writeFileSync(target, "probe\n", "utf8");
+    symlinkSync(target, join(root, "link.txt"), "file");
+    return true;
+  } catch (error) {
+    if (
+      process.platform === "win32" &&
+      (error as NodeJS.ErrnoException).code === "EPERM"
+    ) {
+      return false;
+    }
+    throw error;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const fileSymlinksSupported = supportsFileSymlinks();
+const directorySymlinkType = process.platform === "win32" ? "junction" : "dir";
 
 function tempProject(name: string): string {
   const root = mkdtempSync(join(tmpdir(), `dai-harness-docs-${name}-`));
@@ -280,8 +286,8 @@ describe("docs manifest and registry", () => {
     ).toThrow();
   });
 
-  itSymlink(
-    "rejects canonical state files reached through file or directory symlinks",
+  it.skipIf(!fileSymlinksSupported)(
+    "rejects canonical state files reached through file symlinks",
     () => {
       const root = copyFixture("daiharness");
       const realDirectory = join(root, "real-state");
@@ -291,20 +297,36 @@ describe("docs manifest and registry", () => {
         createDefaultProjectState(root),
       );
       symlinkSync(
-        "real-state/project-state.json",
+        join(realDirectory, "project-state.json"),
         join(root, "state-link.json"),
+        "file",
       );
-      symlinkSync("real-state", join(root, "state-dir-link"));
 
       expect(safeLoadProjectState(root, "state-link.json").error?.code).toBe(
         "containment",
       );
-      expect(
-        safeLoadProjectState(root, "state-dir-link/project-state.json").error
-          ?.code,
-      ).toBe("containment");
     },
   );
+
+  it("rejects canonical state files reached through directory symlinks", () => {
+    const root = copyFixture("daiharness");
+    const realDirectory = join(root, "real-state");
+    mkdirSync(realDirectory);
+    writeJson(
+      join(realDirectory, "project-state.json"),
+      createDefaultProjectState(root),
+    );
+    symlinkSync(
+      realDirectory,
+      join(root, "state-dir-link"),
+      directorySymlinkType,
+    );
+
+    expect(
+      safeLoadProjectState(root, "state-dir-link/project-state.json").error
+        ?.code,
+    ).toBe("containment");
+  });
 
   it("adds, canonicalizes, lists, updates and removes registry projects", () => {
     const root = copyFixture("daiharness");
@@ -411,7 +433,7 @@ describe("privacy-safe scanning and deterministic normalization", () => {
     ).toBe(true);
   });
 
-  itSymlink(
+  it.skipIf(!fileSymlinksSupported)(
     "reports a broken contained symlink without treating it as a privacy escape",
     () => {
       const root = tempProject("broken-symlink");
@@ -419,6 +441,7 @@ describe("privacy-safe scanning and deterministic normalization", () => {
       symlinkSync(
         join(root, "Docs", "missing.md"),
         join(root, "Docs", "link.md"),
+        "file",
       );
       initManifest(root);
 
@@ -438,27 +461,31 @@ describe("privacy-safe scanning and deterministic normalization", () => {
     },
   );
 
-  itSymlink("blocks a symlink that resolves outside the project root", () => {
-    const root = tempProject("symlink-escape");
-    const outside = tempProject("outside");
-    mkdirSync(join(root, "Docs"), { recursive: true });
-    writeFileSync(join(outside, "external.md"), "# External\n", "utf8");
-    symlinkSync(
-      join(outside, "external.md"),
-      join(root, "Docs", "external.md"),
-    );
-    initManifest(root);
+  it.skipIf(!fileSymlinksSupported)(
+    "blocks a symlink that resolves outside the project root",
+    () => {
+      const root = tempProject("symlink-escape");
+      const outside = tempProject("outside");
+      mkdirSync(join(root, "Docs"), { recursive: true });
+      writeFileSync(join(outside, "external.md"), "# External\n", "utf8");
+      symlinkSync(
+        join(outside, "external.md"),
+        join(root, "Docs", "external.md"),
+        "file",
+      );
+      initManifest(root);
 
-    const catalog = scanProject(root);
-    expect(
-      catalog.diagnostics.some(
-        (diagnostic) =>
-          diagnostic.code === "PATH_CONTAINMENT_FAILED" &&
-          diagnostic.severity === "error",
-      ),
-    ).toBe(true);
-    expect(catalog.documents).toHaveLength(0);
-  });
+      const catalog = scanProject(root);
+      expect(
+        catalog.diagnostics.some(
+          (diagnostic) =>
+            diagnostic.code === "PATH_CONTAINMENT_FAILED" &&
+            diagnostic.severity === "error",
+        ),
+      ).toBe(true);
+      expect(catalog.documents).toHaveLength(0);
+    },
+  );
 
   it("keeps stable IDs and catalog fingerprints across repeated scans", () => {
     const root = copyFixture("daiharness");
@@ -474,98 +501,101 @@ describe("privacy-safe scanning and deterministic normalization", () => {
     expect(existsSync(path)).toBe(true);
   });
 
-  itSymlink(
-    "loads project state, reports contract failures, and fingerprints state content",
+  it("loads project state, reports contract failures, and fingerprints state content", () => {
+    const root = copyFixture("daiharness");
+    initManifest(root);
+    const first = scanProject(root);
+    expect(first.project.state).not.toBeNull();
+    expect(first.project.stateHash).toBeTruthy();
+    const statePath = join(root, "docs", "project-state.json");
+    const changed = createDefaultProjectState(root);
+    changed.project.summary = "Changed canonical state";
+    writeJson(statePath, changed);
+    expect(scanProject(root).sourceFingerprint).not.toBe(
+      first.sourceFingerprint,
+    );
+
+    rmSync(statePath);
+    expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
+      "PROJECT_STATE_MISSING",
+    );
+
+    writeFileSync(statePath, "{invalid\n", "utf8");
+    expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
+      "PROJECT_STATE_INVALID",
+    );
+
+    const stale = createDefaultProjectState(root);
+    stale.status.updated_at = "2020-01-01T00:00:00Z";
+    writeJson(statePath, stale);
+    expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
+      "PROJECT_STATE_STALE",
+    );
+
+    const inconsistent = createDefaultProjectState(root);
+    inconsistent.status.updated_at = "2999-01-01T00:00:00Z";
+    inconsistent.structure.roots.push({
+      id: "missing-root",
+      path: "missing-root",
+      kind: "directory",
+      purpose: "Must exist",
+      owner: "team",
+    });
+    inconsistent.roadmap.push({
+      id: "referenced-item",
+      title: "Referenced item",
+      status: "planned",
+      priority: "medium",
+      owner: "team",
+      target_date: null,
+      depends_on: [],
+      references: [{ path: "docs/missing.md" }],
+    });
+    writeJson(statePath, inconsistent);
+    const inconsistentCodes = scanProject(root).diagnostics.map(
+      (item) => item.code,
+    );
+    expect(inconsistentCodes).toContain("PROJECT_STATE_FUTURE_TIMESTAMP");
+    expect(inconsistentCodes).toContain("PROJECT_STRUCTURE_ROOT_UNAVAILABLE");
+    expect(inconsistentCodes).toContain("PROJECT_STATE_REFERENCE_UNAVAILABLE");
+
+    const manifestPath = join(root, ".daiharness", "docs-manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    writeJson(manifestPath, {
+      ...manifest,
+      privacy: { mode: "allowlist", allow: ["README.md"] },
+    });
+    expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
+      "PROJECT_STATE_NOT_ALLOWLISTED",
+    );
+
+    writeJson(manifestPath, {
+      schema_version: 1,
+      project: { id: "legacy", title: "Legacy" },
+      sources: [{ path: "README.md", type: "overview" }],
+      privacy: { mode: "allowlist", allow: ["README.md"] },
+    });
+    expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
+      "PROJECT_DOCS_CONTRACT_MISSING",
+    );
+  });
+
+  it.skipIf(!fileSymlinksSupported)(
+    "rejects a canonical project-state file symlink",
     () => {
       const root = copyFixture("daiharness");
       initManifest(root);
-      const first = scanProject(root);
-      expect(first.project.state).not.toBeNull();
-      expect(first.project.stateHash).toBeTruthy();
       const statePath = join(root, "docs", "project-state.json");
-      const changed = createDefaultProjectState(root);
-      changed.project.summary = "Changed canonical state";
-      writeJson(statePath, changed);
-      expect(scanProject(root).sourceFingerprint).not.toBe(
-        first.sourceFingerprint,
-      );
-
-      rmSync(statePath);
-      expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
-        "PROJECT_STATE_MISSING",
-      );
-
-      writeFileSync(statePath, "{invalid\n", "utf8");
-      expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
-        "PROJECT_STATE_INVALID",
-      );
-
       const ownedState = join(root, "docs", "owned-state.json");
       writeJson(ownedState, createDefaultProjectState(root));
       rmSync(statePath);
-      symlinkSync("owned-state.json", statePath);
+      symlinkSync(ownedState, statePath, "file");
+
       expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
         "PROJECT_STATE_INVALID",
-      );
-      rmSync(statePath);
-
-      const stale = createDefaultProjectState(root);
-      stale.status.updated_at = "2020-01-01T00:00:00Z";
-      writeJson(statePath, stale);
-      expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
-        "PROJECT_STATE_STALE",
-      );
-
-      const inconsistent = createDefaultProjectState(root);
-      inconsistent.status.updated_at = "2999-01-01T00:00:00Z";
-      inconsistent.structure.roots.push({
-        id: "missing-root",
-        path: "missing-root",
-        kind: "directory",
-        purpose: "Must exist",
-        owner: "team",
-      });
-      inconsistent.roadmap.push({
-        id: "referenced-item",
-        title: "Referenced item",
-        status: "planned",
-        priority: "medium",
-        owner: "team",
-        target_date: null,
-        depends_on: [],
-        references: [{ path: "docs/missing.md" }],
-      });
-      writeJson(statePath, inconsistent);
-      const inconsistentCodes = scanProject(root).diagnostics.map(
-        (item) => item.code,
-      );
-      expect(inconsistentCodes).toContain("PROJECT_STATE_FUTURE_TIMESTAMP");
-      expect(inconsistentCodes).toContain("PROJECT_STRUCTURE_ROOT_UNAVAILABLE");
-      expect(inconsistentCodes).toContain(
-        "PROJECT_STATE_REFERENCE_UNAVAILABLE",
-      );
-
-      const manifestPath = join(root, ".daiharness", "docs-manifest.json");
-      const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<
-        string,
-        unknown
-      >;
-      writeJson(manifestPath, {
-        ...manifest,
-        privacy: { mode: "allowlist", allow: ["README.md"] },
-      });
-      expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
-        "PROJECT_STATE_NOT_ALLOWLISTED",
-      );
-
-      writeJson(manifestPath, {
-        schema_version: 1,
-        project: { id: "legacy", title: "Legacy" },
-        sources: [{ path: "README.md", type: "overview" }],
-        privacy: { mode: "allowlist", allow: ["README.md"] },
-      });
-      expect(scanProject(root).diagnostics.map((item) => item.code)).toContain(
-        "PROJECT_DOCS_CONTRACT_MISSING",
       );
     },
   );

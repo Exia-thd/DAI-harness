@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# checkpoint-extract.sh — Semantic Checkpoint Extraction for DAI Harness
-# Extracts WHY, not just WHAT — key decisions, blockers, architectural choices
-# Usage: bash checkpoint-extract.sh [--reason "<reason>"] [--session "<session-id>"]
-# Output: Structured JSON with semantic context for memory checkpointing
-
+# Read-only compatibility entry. JSON is serialized from data, never source text.
 set -euo pipefail
 
 # ── Config ────────────────────────────────────────────────────────────────

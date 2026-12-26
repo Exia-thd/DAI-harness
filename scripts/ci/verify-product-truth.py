@@ -70,6 +70,37 @@ def _reject_conflicting_counts(
         )
 
 
+def _validate_registry_entry_keys(content: str, errors: list[str]) -> None:
+    """Reject duplicate scalar keys inside each skills-registry entry.
+
+    The product-truth verifier intentionally remains stdlib-only. The registry's
+    supported shape uses two-space list items and four-space scalar fields, so we
+    can fail closed on ambiguous duplicate fields without adding a YAML runtime
+    dependency.
+    """
+
+    current_name: str | None = None
+    seen: set[str] = set()
+    for line_number, line in enumerate(content.splitlines(), 1):
+        name_match = re.match(r"^\s{2}- name:\s*([^#\s]+)", line)
+        if name_match:
+            current_name = name_match.group(1)
+            seen = {"name"}
+            continue
+        if current_name is None:
+            continue
+        field_match = re.match(r"^\s{4}([A-Za-z_][A-Za-z0-9_-]*):", line)
+        if not field_match:
+            continue
+        key = field_match.group(1)
+        if key in seen:
+            errors.append(
+                f"skills registry entry {current_name} contains duplicate key {key!r} "
+                f"at line {line_number}"
+            )
+        seen.add(key)
+
+
 def _registry_inventory(content: str) -> dict[str, str]:
     inventory: dict[str, str] = {}
     current_name: str | None = None
@@ -246,7 +277,9 @@ def _validate_public_docs(
 def _validate_skills(root: Path, manifest: dict[str, Any], errors: list[str]) -> None:
     skill_truth = manifest["skills"]
     registry_path = str(skill_truth["registry"])
-    registry = _registry_inventory(_read(root, registry_path, errors))
+    registry_content = _read(root, registry_path, errors)
+    _validate_registry_entry_keys(registry_content, errors)
+    registry = _registry_inventory(registry_content)
     excluded = set(skill_truth["excludedDirectories"])
     skills_root = root / str(skill_truth["root"])
     installed = {
@@ -272,6 +305,59 @@ def _validate_skills(root: Path, manifest: dict[str, Any], errors: list[str]) ->
         errors.append("registry entries missing SKILL.md: " + ", ".join(missing_files))
     if unregistered:
         errors.append("unregistered skill directories: " + ", ".join(unregistered))
+
+    _validate_skill_index(root, installed, errors)
+
+
+def _validate_skill_index(root: Path, installed: set[str], errors: list[str]) -> None:
+    index_path = root / "kernel" / "INDEX.md"
+    if not index_path.is_file():
+        errors.append("missing kernel/INDEX.md")
+        return
+
+    index_content = index_path.read_text(encoding="utf-8")
+    indexed: dict[str, tuple[str, str]] = {}
+    corrupt_prefix_re = re.compile(r"^(?:Nd|Creen|Ject|Ader|Ken)\b")
+    for line_no, line in enumerate(index_content.splitlines(), 1):
+        if not line.startswith("| **"):
+            continue
+        match = re.match(
+            r"^\|\s*\*\*([a-z0-9-]+)\*\*\s*\|\s*(.*?)\s*\|\s*\[([^\]]+)\]\(([^)]+)\)\s*\|$",
+            line,
+        )
+        if not match:
+            errors.append(f"kernel/INDEX.md malformed row at line {line_no}")
+            continue
+        name, trigger, _label, rel_target = match.groups()
+        indexed[name] = (trigger.strip(), rel_target.strip())
+        if not trigger.strip() or trigger.strip() in {">", "|", ">-", "|-"}:
+            errors.append(
+                f"kernel/INDEX.md skill {name!r} has empty or unparsed trigger {trigger!r}"
+            )
+        elif corrupt_prefix_re.match(trigger.strip()):
+            errors.append(
+                f"kernel/INDEX.md skill {name!r} has truncated trigger {trigger!r}"
+            )
+        resolved = (index_path.parent / rel_target.strip()).resolve()
+        if not resolved.is_file():
+            errors.append(
+                f"kernel/INDEX.md skill {name!r} links to missing overlay {rel_target!r}"
+            )
+
+    expected_indexed = {
+        name for name in installed if (root / "skills" / name / "LITE.md").is_file()
+    }
+    missing_from_index = sorted(expected_indexed - set(indexed))
+    extra_in_index = sorted(set(indexed) - expected_indexed)
+    if missing_from_index:
+        errors.append(
+            "kernel/INDEX.md missing skills with LITE.md: "
+            + ", ".join(missing_from_index)
+        )
+    if extra_in_index:
+        errors.append(
+            "kernel/INDEX.md contains unknown skills: " + ", ".join(extra_in_index)
+        )
 
 
 def _validate_modes(root: Path, manifest: dict[str, Any], errors: list[str]) -> None:
